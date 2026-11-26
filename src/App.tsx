@@ -1,0 +1,1744 @@
+import { FormEvent, ReactNode, useMemo, useState } from "react"
+
+type View = "login" | "dashboard" | "donate" | "request" | "ngo"
+type IconName = "arrow" | "bell" | "box" | "check" | "chevron" | "clock" | "close" | "heart" | "home" | "image" | "location" | "logout" | "menu" | "plus" | "search" | "shield" | "truck" | "user" | "users"
+
+const paths: Record<IconName, ReactNode> = {
+  arrow: (
+    <>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
+    </>
+  ),
+  box: (
+    <>
+      <path d="m21 8-9 5-9-5 9-5 9 5Z" />
+      <path d="m3 8 9 5 9-5v8l-9 5-9-5V8Z" />
+      <path d="M12 13v8" />
+    </>
+  ),
+  check: <path d="m5 12 4 4L19 6" />,
+  chevron: <path d="m9 18 6-6-6-6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="m6 6 12 12M18 6 6 18" />
+    </>
+  ),
+  heart: (
+    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+  ),
+  home: (
+    <>
+      <path d="m3 11 9-8 9 8" />
+      <path d="M5 10v11h14V10M9 21v-7h6v7" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="2" />
+      <path d="m21 15-5-5L5 20" />
+    </>
+  ),
+  location: (
+    <>
+      <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 17l5-5-5-5M15 12H3" />
+      <path d="M14 4h6v16h-6" />
+    </>
+  ),
+  menu: (
+    <>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14M5 12h14" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M3 5h11v11H3zM14 9h4l3 3v4h-7z" />
+      <circle cx="7" cy="18" r="2" />
+      <circle cx="18" cy="18" r="2" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 19a6 6 0 0 1 12 0" />
+      <path d="M16 4a3 3 0 0 1 0 6M17 13a5 5 0 0 1 4 5" />
+    </>
+  ),
+}
+
+function Icon({
+  name,
+  size = 20,
+  className = "",
+}: {
+  name: IconName
+  size?: number
+  className?: string
+}) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  )
+}
+
+function Logo({ light = false }: { light?: boolean }) {
+  return (
+    <button
+      className="logo"
+      onClick={() => undefined}
+      aria-label="MedRelief home"
+    >
+      <span className={light ? "logo-mark light" : "logo-mark"}>
+        <Icon name="heart" size={18} />
+      </span>
+      <span className={light ? "text-white" : ""}>
+        Med<span>Relief</span>
+      </span>
+    </button>
+  )
+}
+
+function UserIllustration() {
+  return (
+    <svg
+      className="login-art"
+      viewBox="0 0 620 430"
+      role="img"
+      aria-label="A volunteer helping a person with medical equipment"
+    >
+      <path
+        d="M72 352c49-38 106-42 164-27 53 14 95 11 148-6 61-20 130-3 173 34v43H72Z"
+        fill="#d9f3ec"
+      />
+      <circle cx="473" cy="84" r="42" fill="#fff" opacity=".5" />
+      <path
+        d="M116 86c33-25 85-24 109 10 16 22 12 60-9 78-32 28-105 17-122-23-10-23 2-50 22-65Z"
+        fill="#fff"
+        opacity=".38"
+      />
+      <path
+        d="M428 164c-9-22 5-47 27-54 23-7 46 8 51 31 4 19-5 42-25 48-21 7-45-4-53-25Z"
+        fill="#fac9a7"
+      />
+      <path
+        d="M437 127c13-23 53-24 68 1 8 14 8 31 2 45l-13-36c-15 7-32 7-49 2l-10 31c-10-12-7-30 2-43Z"
+        fill="#1d4050"
+      />
+      <path
+        d="M417 206c8-20 28-32 51-32 29 0 49 18 54 45l10 99h-127Z"
+        fill="#fff"
+      />
+      <path d="M444 184l24 31 22-31" fill="#7bd0bd" />
+      <path d="M458 202h21v66h-21z" fill="#45b69b" />
+      <path
+        d="M410 220c-23 21-49 46-77 50"
+        fill="none"
+        stroke="#fac9a7"
+        strokeWidth="18"
+        strokeLinecap="round"
+      />
+      <circle cx="321" cy="272" r="12" fill="#fac9a7" />
+      <path
+        d="M425 318v70M503 318v70"
+        fill="none"
+        stroke="#244b63"
+        strokeWidth="18"
+        strokeLinecap="round"
+      />
+      <path
+        d="M411 388h32M490 388h32"
+        stroke="#17394f"
+        strokeWidth="13"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="233"
+        cy="306"
+        r="70"
+        fill="none"
+        stroke="#4e89b8"
+        strokeWidth="12"
+      />
+      <circle cx="233" cy="306" r="8" fill="#4e89b8" />
+      <path
+        d="M231 306l-28-105h61M218 251h80l-19 62h-47"
+        fill="none"
+        stroke="#315c78"
+        strokeWidth="10"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M206 205c-8-20 4-43 25-48 21-5 42 9 47 30 4 18-6 37-24 43-20 7-41-5-48-25Z"
+        fill="#9f6848"
+      />
+      <path
+        d="M211 174c10-21 43-27 60-9 10 10 13 27 8 40-6-18-19-28-40-29-5 13-14 23-28 27-8-8-7-19 0-29Z"
+        fill="#243d4a"
+      />
+      <path d="M205 228c34-12 68 6 79 38l10 28h-68Z" fill="#f6b84a" />
+      <path
+        d="M253 280h65"
+        stroke="#9f6848"
+        strokeWidth="15"
+        strokeLinecap="round"
+      />
+      <path
+        d="M326 283l-5 17M313 283l-4 16"
+        stroke="#9f6848"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M135 142c0-13 10-23 23-23s23 10 23 23c0 20-23 33-23 33s-23-13-23-33Z"
+        fill="#fff"
+      />
+      <path
+        d="m147 141 8 8 15-17"
+        fill="none"
+        stroke="#45b69b"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function NgoIllustration() {
+  return (
+    <svg
+      className="login-art"
+      viewBox="0 0 620 430"
+      role="img"
+      aria-label="NGO staff coordinating medical support deliveries"
+    >
+      <path
+        d="M59 357c58-40 115-45 176-27 58 17 106 5 158-10 64-19 127-1 170 36v39H59Z"
+        fill="#d8f1e9"
+      />
+      <rect x="82" y="77" width="242" height="202" rx="22" fill="#fff" />
+      <path
+        d="M108 112h86M108 137h154"
+        stroke="#d8e7ee"
+        strokeWidth="12"
+        strokeLinecap="round"
+      />
+      <path
+        d="M110 231c23-33 45-46 69-39 30 9 43-51 72-36 18 9 24 40 42 37"
+        fill="none"
+        stroke="#59bfa4"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <circle cx="179" cy="192" r="8" fill="#2477a6" />
+      <circle cx="251" cy="156" r="8" fill="#2477a6" />
+      <rect x="105" y="244" width="47" height="12" rx="6" fill="#b8d8e7" />
+      <rect x="162" y="226" width="47" height="30" rx="6" fill="#76c9b3" />
+      <rect x="219" y="207" width="47" height="49" rx="6" fill="#4a9bc2" />
+      <path
+        d="M448 139c0-27 21-48 48-48s48 21 48 48-48 66-48 66-48-39-48-66Z"
+        fill="#fff"
+      />
+      <circle cx="496" cy="138" r="19" fill="#65c4ad" />
+      <path
+        d="M496 127v22M485 138h22"
+        stroke="#fff"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M333 248c8-23 29-38 55-38 31 0 55 21 60 51l8 67H321Z"
+        fill="#fff"
+      />
+      <circle cx="389" cy="175" r="38" fill="#d18a61" />
+      <path
+        d="M354 178c-4-35 16-61 46-57 25 3 42 27 36 55-10-18-25-29-48-29-5 16-16 27-34 31Z"
+        fill="#213f4d"
+      />
+      <path d="M356 223l33 33 33-33" fill="#4a9bc2" />
+      <path d="m388 256 14 17-13 39-14-39Z" fill="#23739d" />
+      <path
+        d="M343 263c-26 13-49 34-62 58"
+        fill="none"
+        stroke="#d18a61"
+        strokeWidth="17"
+        strokeLinecap="round"
+      />
+      <path
+        d="M283 320l-15 13M281 309l-20 8"
+        stroke="#d18a61"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M345 326v63M429 326v63"
+        stroke="#264b62"
+        strokeWidth="18"
+        strokeLinecap="round"
+      />
+      <path
+        d="M330 389h32M416 389h32"
+        stroke="#17394f"
+        strokeWidth="13"
+        strokeLinecap="round"
+      />
+      <g transform="translate(478 286)">
+        <rect width="82" height="61" rx="12" fill="#f6b84a" />
+        <path
+          d="M26 30h30M41 15v30"
+          stroke="#fff"
+          strokeWidth="8"
+          strokeLinecap="round"
+        />
+      </g>
+      <path
+        d="M458 273c19 9 32 21 42 39"
+        fill="none"
+        stroke="#d18a61"
+        strokeWidth="16"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
+  const [isNgo, setIsNgo] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onLogin(isNgo)
+  }
+
+  return (
+    <main className="login-page">
+      <section className={`login-visual ${isNgo ? "ngo-visual" : ""}`}>
+        <div className="visual-top">
+          <Logo light />
+        </div>
+        <div className="visual-copy">
+          <span className="eyebrow light">
+            {isNgo ? "Trusted operations network" : "Care that keeps moving"}
+          </span>
+          <h1>
+            {isNgo
+              ? "Coordinate care, from one place."
+              : "Give equipment. Restore independence."}
+          </h1>
+          <p>
+            {isNgo
+              ? "Verify requests, manage inventory, and mobilize volunteers across your region."
+              : "A trusted community exchange connecting medical equipment with people who need it most."}
+          </p>
+        </div>
+        {isNgo ? <NgoIllustration /> : <UserIllustration />}
+        <div className="impact-pill">
+          <Icon name={isNgo ? "shield" : "heart"} size={18} />
+          <span>
+            <strong>{isNgo ? "128" : "12,480+"}</strong>
+            {isNgo ? " verified partners" : " lives supported"}
+          </span>
+        </div>
+      </section>
+
+      <section className="login-panel">
+        <div className="mobile-logo">
+          <Logo />
+        </div>
+        <div className="login-card">
+          <div className="role-switch" aria-label="Choose login type">
+            <button
+              className={!isNgo ? "active" : ""}
+              onClick={() => setIsNgo(false)}
+            >
+              Community
+            </button>
+            <button
+              className={isNgo ? "active" : ""}
+              onClick={() => setIsNgo(true)}
+            >
+              NGO Staff
+            </button>
+          </div>
+          <div className="login-heading">
+            <span className={`login-icon ${isNgo ? "green" : ""}`}>
+              <Icon name={isNgo ? "shield" : "user"} size={23} />
+            </span>
+            <div>
+              <h2>{isNgo ? "NGO Portal Login" : "Welcome back"}</h2>
+              <p>
+                {isNgo
+                  ? "Secure access for verified organizations"
+                  : "Sign in to continue making a difference"}
+              </p>
+            </div>
+          </div>
+          <form onSubmit={submit}>
+            {isNgo && (
+              <label>
+                Organization ID
+                <div className="input-wrap">
+                  <Icon name="shield" size={18} />
+                  <input required placeholder="e.g. NGO-MR-0248" />
+                </div>
+              </label>
+            )}
+            <label>
+              {isNgo ? "Staff email" : "Email or phone number"}
+              <div className="input-wrap">
+                <Icon name={isNgo ? "user" : "user"} size={18} />
+                <input
+                  required
+                  type={isNgo ? "email" : "text"}
+                  placeholder={
+                    isNgo ? "name@organization.org" : "you@example.com"
+                  }
+                />
+              </div>
+            </label>
+            <label>
+              Password
+              <div className="input-wrap">
+                <Icon name="shield" size={18} />
+                <input
+                  required
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  className="text-action"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+            {isNgo && (
+              <label>
+                6-digit Secret Authorization Code
+                <div className="code-input">
+                  <input
+                    required
+                    maxLength={6}
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    placeholder="••••••"
+                  />
+                </div>
+                <small>
+                  <Icon name="shield" size={13} /> Encrypted and visible only to
+                  authorized staff
+                </small>
+              </label>
+            )}
+            <div className="form-meta">
+              <label className="check">
+                <input type="checkbox" /> Keep me signed in
+              </label>
+              <button type="button">Forgot password?</button>
+            </div>
+            <button className="primary full" type="submit">
+              {isNgo ? "Access NGO portal" : "Sign in securely"}
+              <Icon name="arrow" size={18} />
+            </button>
+          </form>
+          {!isNgo && (
+            <>
+              <div className="divider">
+                <span>or continue with</span>
+              </div>
+              <div className="socials">
+                <button>
+                  <b>G</b> Google
+                </button>
+                <button>
+                  <b className="apple">●</b> Apple
+                </button>
+              </div>
+              <p className="signup">
+                New to MedRelief? <button>Create an account</button>
+              </p>
+            </>
+          )}
+          {isNgo && (
+            <p className="support">
+              Need portal access? <button>Contact MedRelief support</button>
+            </p>
+          )}
+        </div>
+        <div className="login-footer">
+          <span>Privacy</span>
+          <span>Safety center</span>
+          <span>Help</span>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+const items = [
+  {
+    id: 1,
+    title: "Lightweight Wheelchair",
+    category: "Wheelchairs",
+    condition: "Like New",
+    location: "2.4 km away",
+    rating: "4.9",
+    donor: "HopeCare Foundation",
+    color: "#dbeaf0",
+  },
+  {
+    id: 2,
+    title: "Oxygen Concentrator",
+    category: "Oxygen Concentrators",
+    condition: "Gently Used",
+    location: "4.8 km away",
+    rating: "4.8",
+    donor: "CareBridge NGO",
+    color: "#e5f2ed",
+  },
+  {
+    id: 3,
+    title: "Adjustable Medical Bed",
+    category: "Beds",
+    condition: "Like New",
+    location: "7.1 km away",
+    rating: "4.9",
+    donor: "Asha Health Trust",
+    color: "#e7edf4",
+  },
+]
+
+function EquipmentArt({ type }: { type: string }) {
+  if (type === "Wheelchairs")
+    return (
+      <svg viewBox="0 0 220 135">
+        <circle
+          cx="100"
+          cy="84"
+          r="34"
+          fill="none"
+          stroke="#36789a"
+          strokeWidth="7"
+        />
+        <circle cx="100" cy="84" r="5" fill="#36789a" />
+        <path
+          d="M89 23h23l12 52h43l-11 35h-40M92 31l-14 34h46M165 75l9 35"
+          fill="none"
+          stroke="#295f7b"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="170" cy="112" r="10" fill="#65bfa8" />
+      </svg>
+    )
+  if (type === "Beds")
+    return (
+      <svg viewBox="0 0 220 135">
+        <path
+          d="M35 87h153v22H35z"
+          fill="#fff"
+          stroke="#36789a"
+          strokeWidth="5"
+        />
+        <path d="M43 57h59c14 0 24 11 24 24v6H43Z" fill="#89cbb8" />
+        <path
+          d="M35 45v70M188 66v49M45 109v13M178 109v13"
+          stroke="#295f7b"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+        <rect x="49" y="63" width="45" height="18" rx="8" fill="#fff" />
+      </svg>
+    )
+  return (
+    <svg viewBox="0 0 220 135">
+      <rect
+        x="76"
+        y="20"
+        width="73"
+        height="96"
+        rx="13"
+        fill="#fff"
+        stroke="#36789a"
+        strokeWidth="5"
+      />
+      <rect x="89" y="33" width="47" height="28" rx="5" fill="#dff3ed" />
+      <circle cx="112" cy="47" r="7" fill="#65bfa8" />
+      <path
+        d="M94 77h35M94 89h22"
+        stroke="#9ab8c5"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M148 89c21 0 20 31 34 32"
+        fill="none"
+        stroke="#295f7b"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <circle cx="92" cy="121" r="6" fill="#295f7b" />
+      <circle cx="134" cy="121" r="6" fill="#295f7b" />
+    </svg>
+  )
+}
+
+function Header({
+  onView,
+  onLogout,
+  ngo = false,
+}: {
+  onView: (v: View) => void
+  onLogout: () => void
+  ngo?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="app-header">
+      <Logo />
+      <nav className={open ? "open" : ""}>
+        <button
+          className="active"
+          onClick={() => onView(ngo ? "ngo" : "dashboard")}
+        >
+          Dashboard
+        </button>
+        {!ngo && (
+          <>
+            <button onClick={() => onView("dashboard")}>Find equipment</button>
+            <button onClick={() => onView("donate")}>Donate</button>
+            <button onClick={() => onView("request")}>My activity</button>
+          </>
+        )}
+        {ngo && (
+          <>
+            <button>Requests</button>
+            <button>Inventory</button>
+            <button>Logistics</button>
+          </>
+        )}
+      </nav>
+      <div className="header-actions">
+        <button className="icon-button" aria-label="Notifications">
+          <Icon name="bell" />
+          <i />
+        </button>
+        <button className="profile" onClick={onLogout}>
+          <span>{ngo ? "HN" : "AM"}</span>
+          <b>{ngo ? "Hope Network" : "Aarav Mehta"}</b>
+          <Icon name="chevron" size={16} />
+        </button>
+        <button className="menu-button" onClick={() => setOpen(!open)}>
+          <Icon name={open ? "close" : "menu"} />
+        </button>
+      </div>
+    </header>
+  )
+}
+
+function Dashboard({
+  onView,
+  onLogout,
+}: {
+  onView: (v: View) => void
+  onLogout: () => void
+}) {
+  const [filter, setFilter] = useState("All equipment")
+  const [query, setQuery] = useState("")
+  const [tab, setTab] = useState<"active" | "history">("active")
+  const [saved, setSaved] = useState<number[]>([])
+  const filtered = useMemo(
+    () =>
+      items.filter(
+        (i) =>
+          (filter === "All equipment" || i.category === filter) &&
+          i.title.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [filter, query],
+  )
+  const suggestions =
+    query.length > 1
+      ? items.filter((i) => i.title.toLowerCase().includes(query.toLowerCase()))
+      : []
+
+  return (
+    <div className="app-shell">
+      <Header onView={onView} onLogout={onLogout} />
+      <main>
+        <section className="welcome">
+          <div>
+            <span className="eyebrow">Community dashboard</span>
+            <h1>Good morning, Aarav</h1>
+            <p>Let’s help the right equipment reach the right person today.</p>
+          </div>
+          <div className="trust-badge">
+            <Icon name="shield" />
+            <span>
+              <b>Verified member</b>Since March 2024
+            </span>
+          </div>
+        </section>
+        <section className="search-area">
+          <div className="search-box">
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search wheelchairs, oxygen equipment, beds..."
+            />
+            <button>Search</button>
+            {suggestions.length > 0 && (
+              <div className="suggestions">
+                {suggestions.map((s) => (
+                  <button key={s.id} onClick={() => setQuery(s.title)}>
+                    <Icon name="search" size={15} />
+                    {s.title}
+                    <small>{s.category}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="filters">
+            <span>Popular:</span>
+            {[
+              "All equipment",
+              "Wheelchairs",
+              "Oxygen Concentrators",
+              "Beds",
+            ].map((f) => (
+              <button
+                className={filter === f ? "active" : ""}
+                onClick={() => setFilter(f)}
+                key={f}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="cta-grid">
+          <button
+            className="action-card donate"
+            onClick={() => onView("donate")}
+          >
+            <span className="action-icon">
+              <Icon name="plus" size={25} />
+            </span>
+            <span>
+              <b>Donate Equipment</b>
+              <small>Give unused equipment a second life</small>
+            </span>
+            <Icon name="arrow" />
+          </button>
+          <button
+            className="action-card request"
+            onClick={() => onView("request")}
+          >
+            <span className="action-icon">
+              <Icon name="heart" size={25} />
+            </span>
+            <span>
+              <b>Request Equipment</b>
+              <small>Tell us what you or a loved one needs</small>
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </section>
+        <section className="dashboard-grid">
+          <div className="catalog">
+            <div className="section-title">
+              <div>
+                <h2>Equipment near you</h2>
+                <p>Verified and ready to support someone new</p>
+              </div>
+              <button>
+                View all <Icon name="arrow" size={16} />
+              </button>
+            </div>
+            <div className="item-grid">
+              {filtered.length ? (
+                filtered.map((item) => (
+                  <article className="item-card" key={item.id}>
+                    <div
+                      className="item-image"
+                      style={{ background: item.color }}
+                    >
+                      <span className="condition">{item.condition}</span>
+                      <button
+                        className={
+                          saved.includes(item.id) ? "save active" : "save"
+                        }
+                        onClick={() =>
+                          setSaved((s) =>
+                            s.includes(item.id)
+                              ? s.filter((x) => x !== item.id)
+                              : [...s, item.id],
+                          )
+                        }
+                        aria-label="Save item"
+                      >
+                        <Icon name="heart" size={18} />
+                      </button>
+                      <EquipmentArt type={item.category} />
+                    </div>
+                    <div className="item-body">
+                      <span className="item-category">{item.category}</span>
+                      <h3>{item.title}</h3>
+                      <p>
+                        <Icon name="location" size={14} />
+                        {item.location}
+                      </p>
+                      <div className="verified">
+                        <Icon name="shield" size={15} />
+                        <span>{item.donor}</span>
+                        <b>★ {item.rating}</b>
+                      </div>
+                      <button onClick={() => onView("request")}>
+                        View details <Icon name="arrow" size={15} />
+                      </button>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <div className="empty">No equipment matches your search.</div>
+              )}
+            </div>
+          </div>
+          <aside className="activity-card">
+            <div className="tabs">
+              <button
+                className={tab === "active" ? "active" : ""}
+                onClick={() => setTab("active")}
+              >
+                Active delivery
+              </button>
+              <button
+                className={tab === "history" ? "active" : ""}
+                onClick={() => setTab("history")}
+              >
+                History
+              </button>
+            </div>
+            {tab === "active" ? (
+              <div className="delivery">
+                <div className="delivery-head">
+                  <span className="delivery-icon">
+                    <Icon name="truck" />
+                  </span>
+                  <div>
+                    <small>Order #MR-20718</small>
+                    <h3>Foldable Wheelchair</h3>
+                  </div>
+                  <span className="status">In transit</span>
+                </div>
+                <div className="progress-line">
+                  <i style={{ width: "67%" }} />
+                </div>
+                <div className="steps">
+                  {["Requested", "Verified", "Dispatched", "Delivered"].map(
+                    (s, i) => (
+                      <div className={i < 3 ? "done" : ""} key={s}>
+                        <span>
+                          {i < 3 ? <Icon name="check" size={12} /> : i + 1}
+                        </span>
+                        <b>{s}</b>
+                        <small>
+                          {i === 0
+                            ? "May 16"
+                            : i === 1
+                              ? "May 17"
+                              : i === 2
+                                ? "Today"
+                                : "Expected May 20"}
+                        </small>
+                      </div>
+                    ),
+                  )}
+                </div>
+                <div className="volunteer">
+                  <span>RS</span>
+                  <div>
+                    <small>Your delivery volunteer</small>
+                    <b>Riya Sharma · ★ 4.9</b>
+                  </div>
+                  <button>Contact</button>
+                </div>
+                <button className="track">
+                  <Icon name="location" />
+                  Track live delivery
+                  <Icon name="chevron" size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="history-list">
+                <div>
+                  <span>
+                    <Icon name="check" />
+                  </span>
+                  <p>
+                    <b>Oxygen cylinder</b>
+                    <small>Delivered on Apr 12, 2025</small>
+                  </p>
+                  <b>★ 5.0</b>
+                </div>
+                <div>
+                  <span>
+                    <Icon name="heart" />
+                  </span>
+                  <p>
+                    <b>Walking frame</b>
+                    <small>Donated on Feb 28, 2025</small>
+                  </p>
+                  <b>★ 4.9</b>
+                </div>
+                <button>
+                  View all transactions <Icon name="arrow" size={16} />
+                </button>
+              </div>
+            )}
+          </aside>
+        </section>
+      </main>
+      <MobileNav onView={onView} />
+    </div>
+  )
+}
+
+function MobileNav({ onView }: { onView: (v: View) => void }) {
+  return (
+    <nav className="mobile-nav">
+      <button className="active" onClick={() => onView("dashboard")}>
+        <Icon name="home" />
+        <span>Home</span>
+      </button>
+      <button onClick={() => onView("dashboard")}>
+        <Icon name="search" />
+        <span>Explore</span>
+      </button>
+      <button className="nav-give" onClick={() => onView("donate")}>
+        <Icon name="plus" />
+      </button>
+      <button onClick={() => onView("request")}>
+        <Icon name="clock" />
+        <span>Activity</span>
+      </button>
+      <button>
+        <Icon name="user" />
+        <span>Profile</span>
+      </button>
+    </nav>
+  )
+}
+
+const donorSteps = ["Equipment", "Safety", "Pickup", "Review"]
+const requestSteps = ["Need", "Recipient", "Delivery", "Review"]
+
+function MultiStepForm({
+  type,
+  onView,
+  onLogout,
+}: {
+  type: "donate" | "request"
+  onView: (v: View) => void
+  onLogout: () => void
+}) {
+  const [step, setStep] = useState(0)
+  const [urgency, setUrgency] = useState("Standard")
+  const [complete, setComplete] = useState(false)
+  const [files, setFiles] = useState(0)
+  const steps = type === "donate" ? donorSteps : requestSteps
+  const next = (e: FormEvent) => {
+    e.preventDefault()
+    if (step < 3) setStep(step + 1)
+    else setComplete(true)
+  }
+  if (complete)
+    return (
+      <div className="app-shell">
+        <Header onView={onView} onLogout={onLogout} />
+        <main className="success-page">
+          <div className="success-check">
+            <Icon name="check" size={38} />
+          </div>
+          <span className="eyebrow">Submitted successfully</span>
+          <h1>
+            {type === "donate"
+              ? "Your donation is now under review"
+              : "Your request is in caring hands"}
+          </h1>
+          <p>
+            A verified NGO coordinator will review your details and contact you
+            within 24 hours. You can follow every update from your dashboard.
+          </p>
+          <div className="reference">
+            <small>REFERENCE NUMBER</small>
+            <b>MR-{type === "donate" ? "D" : "R"}-20842</b>
+            <span>
+              <Icon name="shield" size={16} /> NGO verification pending
+            </span>
+          </div>
+          <button className="primary" onClick={() => onView("dashboard")}>
+            Return to dashboard <Icon name="arrow" />
+          </button>
+        </main>
+      </div>
+    )
+
+  return (
+    <div className="app-shell">
+      <Header onView={onView} onLogout={onLogout} />
+      <main className="form-page">
+        <button
+          className="back-link"
+          onClick={() => (step ? setStep(step - 1) : onView("dashboard"))}
+        >
+          <span>←</span> Back to {step ? "previous step" : "dashboard"}
+        </button>
+        <div className="form-heading">
+          <span className={`form-heading-icon ${type}`}>
+            <Icon name={type === "donate" ? "heart" : "box"} size={28} />
+          </span>
+          <div>
+            <span className="eyebrow">
+              {type === "donate"
+                ? "Give equipment a second life"
+                : "We’re here to help"}
+            </span>
+            <h1>
+              {type === "donate"
+                ? "Donate medical equipment"
+                : "Request medical equipment"}
+            </h1>
+            <p>
+              {type === "donate"
+                ? "Your contribution can restore someone’s mobility and independence."
+                : "Share what you need and we’ll connect you with verified support."}
+            </p>
+          </div>
+        </div>
+        <div className="stepper">
+          {steps.map((s, i) => (
+            <div
+              className={`${i === step ? "active" : ""} ${
+                i < step ? "done" : ""
+              }`}
+              key={s}
+            >
+              <span>{i < step ? <Icon name="check" size={14} /> : i + 1}</span>
+              <b>{s}</b>
+              {i < 3 && <i />}
+            </div>
+          ))}
+        </div>
+        <div className="form-layout">
+          <form className="main-form" onSubmit={next}>
+            <div className="form-card">
+              <div className="form-card-title">
+                <span>Step {step + 1} of 4</span>
+                <h2>{getStepTitle(type, step)}</h2>
+                <p>{getStepDescription(type, step)}</p>
+              </div>
+              {renderFormStep(type, step, urgency, setUrgency, files, setFiles)}
+            </div>
+            <div className="form-buttons">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => (step ? setStep(step - 1) : onView("dashboard"))}
+              >
+                {step ? "Previous" : "Save for later"}
+              </button>
+              <button className="primary" type="submit">
+                {step === 3 ? "Submit for verification" : "Continue"}
+                <Icon name="arrow" />
+              </button>
+            </div>
+          </form>
+          <aside className="form-aside">
+            <div className="verification-card">
+              <span>
+                <Icon name="shield" />
+              </span>
+              <h3>NGO-verified process</h3>
+              <p>
+                Every{" "}
+                {type === "donate"
+                  ? "donation is safety-checked before reaching a recipient"
+                  : "request is reviewed fairly by a verified local partner"}
+                .
+              </p>
+              <div>
+                <Icon name="check" size={15} /> Identity protected
+              </div>
+              <div>
+                <Icon name="check" size={15} /> Transparent updates
+              </div>
+              <div>
+                <Icon name="check" size={15} /> No hidden fees
+              </div>
+            </div>
+            <div className="rating-card">
+              <div className="avatar">{type === "donate" ? "AM" : "RS"}</div>
+              <div>
+                <small>Your community rating</small>
+                <b>
+                  ★ 4.9{" "}
+                  <span>
+                    Trusted {type === "donate" ? "donor" : "recipient"}
+                  </span>
+                </b>
+              </div>
+            </div>
+            <div className="help-card">
+              <Icon name="heart" />
+              <div>
+                <b>Need a little help?</b>
+                <p>Our care team can guide you.</p>
+                <button>Chat with support</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function getStepTitle(type: string, step: number) {
+  const titles =
+    type === "donate"
+      ? [
+          "Tell us about the equipment",
+          "Complete a safety check",
+          "Where should we collect it?",
+          "Review your donation",
+        ]
+      : [
+          "What do you need?",
+          "Who is this for?",
+          "Where should we deliver?",
+          "Review your request",
+        ]
+  return titles[step]
+}
+function getStepDescription(type: string, step: number) {
+  const desc =
+    type === "donate"
+      ? [
+          "Add clear details and photos so we can assess it quickly.",
+          "Help us confirm the equipment is safe and ready to use.",
+          "We’ll coordinate a convenient, no-cost pickup.",
+          "Confirm everything looks right before NGO verification.",
+        ]
+      : [
+          "Choose the equipment and tell us how soon it is needed.",
+          "These details help the NGO make a fair, informed match.",
+          "Tell us the safest and easiest way to reach you.",
+          "Confirm your details before sending for verification.",
+        ]
+  return desc[step]
+}
+
+function renderFormStep(
+  type: "donate" | "request",
+  step: number,
+  urgency: string,
+  setUrgency: (v: string) => void,
+  files: number,
+  setFiles: (n: number) => void,
+) {
+  if (type === "donate" && step === 0)
+    return (
+      <div className="fields">
+        <label>
+          Equipment category
+          <select required defaultValue="">
+            <option value="" disabled>
+              Select a category
+            </option>
+            <option>Wheelchair</option>
+            <option>Oxygen concentrator</option>
+            <option>Medical bed</option>
+            <option>Walking aid</option>
+          </select>
+        </label>
+        <label>
+          Equipment name
+          <input required placeholder="e.g. Lightweight foldable wheelchair" />
+        </label>
+        <div className="two-col">
+          <label>
+            Brand (optional)
+            <input placeholder="Brand name" />
+          </label>
+          <label>
+            Condition
+            <select>
+              <option>Like New</option>
+              <option>Gently Used</option>
+              <option>Needs minor repair</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Upload photos
+          <span className="upload" tabIndex={0}>
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={(e) => setFiles(e.target.files?.length || 0)}
+            />
+            <Icon name="image" size={28} />
+            <b>
+              {files
+                ? `${files} photo${files > 1 ? "s" : ""} selected`
+                : "Drop photos here or browse"}
+            </b>
+            <small>PNG or JPG, up to 10 MB each · Add at least 2 angles</small>
+          </span>
+        </label>
+      </div>
+    )
+  if (type === "donate" && step === 1)
+    return (
+      <div className="checklist">
+        <p>Please confirm each statement:</p>
+        {[
+          "The equipment is clean and free of visible damage",
+          "All brakes, locks, and moving parts work correctly",
+          "No electrical wires are exposed or frayed",
+          "Original accessories and instruction manual are included when available",
+        ].map((x) => (
+          <label key={x}>
+            <input required type="checkbox" />
+            <span>
+              <Icon name="check" size={14} />
+            </span>
+            {x}
+          </label>
+        ))}
+        <label className="notes">
+          Anything our safety team should know?
+          <textarea placeholder="Add optional notes about maintenance, age, or repairs..." />
+        </label>
+      </div>
+    )
+  if (type === "donate" && step === 2) return <AddressFields pickup />
+  if (type === "request" && step === 0)
+    return (
+      <div className="fields">
+        <label>
+          Equipment needed
+          <select required defaultValue="">
+            <option value="" disabled>
+              Select equipment
+            </option>
+            <option>Wheelchair</option>
+            <option>Oxygen concentrator</option>
+            <option>Medical bed</option>
+            <option>Walking aid</option>
+          </select>
+        </label>
+        <label>
+          Urgency level
+          <div className="urgency">
+            <button
+              type="button"
+              className={urgency === "Standard" ? "active" : ""}
+              onClick={() => setUrgency("Standard")}
+            >
+              <Icon name="clock" />
+              <span>
+                <b>Standard</b>
+                <small>Needed within 1–2 weeks</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={urgency === "Urgent" ? "active urgent" : ""}
+              onClick={() => setUrgency("Urgent")}
+            >
+              <Icon name="heart" />
+              <span>
+                <b>Urgent</b>
+                <small>Needed within 48 hours</small>
+              </span>
+            </button>
+          </div>
+        </label>
+        <label>
+          Tell us a little more
+          <textarea
+            required
+            placeholder="Describe the recipient’s mobility or care needs..."
+          />
+        </label>
+      </div>
+    )
+  if (type === "request" && step === 1)
+    return (
+      <div className="fields">
+        <div className="two-col">
+          <label>
+            Recipient first name
+            <input required placeholder="First name" />
+          </label>
+          <label>
+            Last name
+            <input required placeholder="Last name" />
+          </label>
+        </div>
+        <div className="two-col">
+          <label>
+            Age
+            <input required type="number" placeholder="Age" />
+          </label>
+          <label>
+            Your relationship
+            <select>
+              <option>Self</option>
+              <option>Family member</option>
+              <option>Caregiver</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Optional medical necessity document
+          <span className="upload compact">
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setFiles(e.target.files?.length || 0)}
+            />
+            <Icon name="image" />
+            <b>
+              {files ? "Document attached" : "Upload prescription or care note"}
+            </b>
+            <small>PDF, PNG, or JPG · Your document stays private</small>
+          </span>
+        </label>
+      </div>
+    )
+  if (type === "request" && step === 2) return <AddressFields />
+  return (
+    <div className="review-box">
+      <div>
+        <span>
+          <Icon name={type === "donate" ? "box" : "heart"} />
+        </span>
+        <p>
+          <small>{type === "donate" ? "EQUIPMENT" : "REQUEST"}</small>
+          <b>
+            {type === "donate"
+              ? "Lightweight wheelchair"
+              : "Wheelchair · Standard urgency"}
+          </b>
+        </p>
+        <button type="button">Edit</button>
+      </div>
+      <div>
+        <span>
+          <Icon name="location" />
+        </span>
+        <p>
+          <small>{type === "donate" ? "PICKUP" : "DELIVERY"}</small>
+          <b>24 Green Park Road, New Delhi</b>
+        </p>
+        <button type="button">Edit</button>
+      </div>
+      <div>
+        <span>
+          <Icon name="shield" />
+        </span>
+        <p>
+          <small>VERIFICATION</small>
+          <b>Ready for NGO review</b>
+        </p>
+      </div>
+      <label className="consent">
+        <input required type="checkbox" /> I confirm these details are correct
+        and agree to MedRelief’s safety and community guidelines.
+      </label>
+    </div>
+  )
+}
+
+function AddressFields({ pickup = false }: { pickup?: boolean }) {
+  return (
+    <div className="fields">
+      <label>
+        Full address
+        <textarea required placeholder="House / flat number, street, area" />
+      </label>
+      <div className="two-col">
+        <label>
+          City
+          <input required placeholder="City" />
+        </label>
+        <label>
+          Postal code
+          <input required placeholder="Postal code" />
+        </label>
+      </div>
+      <label>
+        {pickup ? "Pickup" : "Delivery"} instructions (optional)
+        <textarea
+          placeholder={
+            pickup
+              ? "e.g. lift available, call before arriving"
+              : "e.g. building access, preferred contact time"
+          }
+        />
+      </label>
+      <label>
+        Preferred time
+        <select>
+          <option>Morning, 9 AM–12 PM</option>
+          <option>Afternoon, 12–4 PM</option>
+          <option>Evening, 4–7 PM</option>
+        </select>
+      </label>
+    </div>
+  )
+}
+
+function NgoDashboard({
+  onView,
+  onLogout,
+}: {
+  onView: (v: View) => void
+  onLogout: () => void
+}) {
+  const [requestFilter, setRequestFilter] = useState("All")
+  const [requests, setRequests] = useState([
+    {
+      id: "#MR-2084",
+      name: "Meera Joshi",
+      item: "Oxygen concentrator",
+      urgency: "Urgent",
+      area: "South Delhi",
+      age: "18 min",
+    },
+    {
+      id: "#MR-2081",
+      name: "Rohan Das",
+      item: "Foldable wheelchair",
+      urgency: "Standard",
+      area: "Noida",
+      age: "42 min",
+    },
+    {
+      id: "#MR-2079",
+      name: "Sana Khan",
+      item: "Adjustable medical bed",
+      urgency: "Urgent",
+      area: "Gurugram",
+      age: "1 hr",
+    },
+  ])
+  const approve = (id: string) =>
+    setRequests((r) => r.filter((x) => x.id !== id))
+  const visible =
+    requestFilter === "All"
+      ? requests
+      : requests.filter((r) => r.urgency === requestFilter)
+  return (
+    <div className="app-shell ngo-shell">
+      <Header ngo onView={onView} onLogout={onLogout} />
+      <main>
+        <section className="ngo-welcome">
+          <div>
+            <span className="eyebrow">NGO Operations Portal</span>
+            <h1>Good morning, Hope Network</h1>
+            <p>
+              Here’s what needs your team’s attention across the region today.
+            </p>
+          </div>
+          <button className="primary">
+            <Icon name="plus" /> Add inventory
+          </button>
+        </section>
+        <section className="stats-grid">
+          {[
+            ["Incoming requests", "24", "+8 today", "heart"],
+            ["Awaiting dispatch", "18", "6 ready now", "box"],
+            ["Active deliveries", "12", "On schedule", "truck"],
+            ["People supported", "1,284", "+14 this week", "users"],
+          ].map((s, i) => (
+            <article key={s[0]}>
+              <span className={`stat-icon c${i}`}>
+                <Icon name={s[3] as IconName} />
+              </span>
+              <div>
+                <small>{s[0]}</small>
+                <strong>{s[1]}</strong>
+                <em>{s[2]}</em>
+              </div>
+              {i === 0 && <i className="alert-dot" />}
+            </article>
+          ))}
+        </section>
+        <section className="ngo-grid">
+          <div className="requests-panel panel">
+            <div className="panel-head">
+              <div>
+                <h2>Incoming requests</h2>
+                <p>Review and match people with available equipment</p>
+              </div>
+              <button>
+                View queue <Icon name="arrow" size={16} />
+              </button>
+            </div>
+            <div className="request-filters">
+              {["All", "Urgent", "Standard"].map((f) => (
+                <button
+                  className={requestFilter === f ? "active" : ""}
+                  onClick={() => setRequestFilter(f)}
+                  key={f}
+                >
+                  {f}
+                  {f === "All" && ` ${requests.length}`}
+                </button>
+              ))}
+            </div>
+            <div className="request-table">
+              <div className="table-row table-head">
+                <span>Recipient</span>
+                <span>Equipment needed</span>
+                <span>Location</span>
+                <span>Priority</span>
+                <span>Action</span>
+              </div>
+              {visible.map((r) => (
+                <div className="table-row" key={r.id}>
+                  <span data-label="Recipient">
+                    <i>
+                      {r.name
+                        .split(" ")
+                        .map((x) => x[0])
+                        .join("")}
+                    </i>
+                    <b>
+                      {r.name}
+                      <small>
+                        {r.id} · {r.age} ago
+                      </small>
+                    </b>
+                  </span>
+                  <span data-label="Equipment">
+                    <b>{r.item}</b>
+                  </span>
+                  <span data-label="Location">
+                    <Icon name="location" size={14} />
+                    {r.area}
+                  </span>
+                  <span data-label="Priority">
+                    <em className={r.urgency.toLowerCase()}>{r.urgency}</em>
+                  </span>
+                  <span>
+                    <button className="approve" onClick={() => approve(r.id)}>
+                      Review
+                    </button>
+                    <button className="row-more">•••</button>
+                  </span>
+                </div>
+              ))}
+              {!visible.length && (
+                <div className="empty">No requests in this queue.</div>
+              )}
+            </div>
+          </div>
+          <div className="map-panel panel">
+            <div className="panel-head">
+              <div>
+                <h2>Delivery & logistics</h2>
+                <p>Live volunteer routes</p>
+              </div>
+              <span className="live">
+                <i /> Live
+              </span>
+            </div>
+            <div className="map">
+              <svg viewBox="0 0 540 330" preserveAspectRatio="none">
+                <path
+                  d="M0 62C89 32 146 87 237 53s167-7 303-31M0 187c110-42 187 16 274-27s182 4 266-31M46 330c4-63 54-97 105-128 57-36 62-89 73-202M343 330c-10-72 15-102 57-147 48-51 40-111 49-183"
+                  stroke="#c6dce2"
+                  strokeWidth="5"
+                  fill="none"
+                />
+                <path
+                  d="M110 255c67-6 87-68 155-65 62 3 67-70 135-91"
+                  fill="none"
+                  stroke="#319a7d"
+                  strokeWidth="5"
+                  strokeDasharray="9 8"
+                />
+              </svg>
+              <span className="map-pin pickup p1">
+                <Icon name="box" size={17} />
+              </span>
+              <span className="map-pin drop p2">
+                <Icon name="location" size={17} />
+              </span>
+              <span className="map-pin pickup p3">
+                <Icon name="box" size={17} />
+              </span>
+              <span className="map-pin volunteer p4">
+                <Icon name="truck" size={17} />
+              </span>
+              <div className="map-card">
+                <span>RS</span>
+                <div>
+                  <b>Riya Sharma</b>
+                  <small>2 deliveries · ETA 18 min</small>
+                </div>
+                <Icon name="chevron" size={15} />
+              </div>
+              <div className="map-legend">
+                <span>
+                  <i className="green" />
+                  Pickup
+                </span>
+                <span>
+                  <i className="blue" />
+                  Drop-off
+                </span>
+                <span>
+                  <i className="yellow" />
+                  Volunteer
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="inventory-panel panel">
+            <div className="panel-head">
+              <div>
+                <h2>Hub inventory</h2>
+                <p>New Delhi Central Hub</p>
+              </div>
+              <button>
+                Manage all <Icon name="arrow" size={16} />
+              </button>
+            </div>
+            <div className="inventory-list">
+              {[
+                ["Wheelchairs", "32", "8 reserved", 76],
+                ["Oxygen equipment", "14", "4 reserved", 58],
+                ["Medical beds", "9", "6 reserved", 36],
+                ["Walking aids", "41", "5 reserved", 88],
+              ].map((x, i) => (
+                <div key={x[0]}>
+                  <span className={`inventory-icon i${i}`}>
+                    <EquipmentArt
+                      type={
+                        i === 0
+                          ? "Wheelchairs"
+                          : i === 2
+                            ? "Beds"
+                            : "Oxygen Concentrators"
+                      }
+                    />
+                  </span>
+                  <p>
+                    <b>{x[0]}</b>
+                    <small>{x[2]}</small>
+                    <i>
+                      <em style={{ width: `${x[3]}%` }} />
+                    </i>
+                  </p>
+                  <strong>
+                    {x[1]}
+                    <small>available</small>
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <div className="inventory-footer">
+              <Icon name="clock" />
+              <span>
+                <b>7 donations await inspection</b>
+                <small>Oldest received 2 days ago</small>
+              </span>
+              <button>Review</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  )
+}
+
+export default function App() {
+  const [view, setView] = useState<View>("login")
+  if (view === "login")
+    return <Login onLogin={(ngo) => setView(ngo ? "ngo" : "dashboard")} />
+  if (view === "dashboard")
+    return <Dashboard onView={setView} onLogout={() => setView("login")} />
+  if (view === "ngo")
+    return <NgoDashboard onView={setView} onLogout={() => setView("login")} />
+  return (
+    <MultiStepForm
+      type={view}
+      onView={setView}
+      onLogout={() => setView("login")}
+    />
+  )
+}

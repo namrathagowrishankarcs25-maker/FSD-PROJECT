@@ -1,0 +1,20 @@
+POST http://localhost:5000/register
+Content-Type: application/json
+
+{
+  "name": "User",
+  "email": "user@gmail.com",
+  "password": "123456",
+  "role": "donor"
+}
+
+###
+
+### Login
+POST http://localhost:5000/login
+Content-Type: application/json
+
+{
+  "email": "user@gmail.com",
+  "password": "123456"
+}
