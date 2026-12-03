@@ -10,7 +10,10 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE equipment (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(100),
-    item_condition VARCHAR(50)
+    category VARCHAR(100),
+    item_condition VARCHAR(50),
+    description TEXT,
+    status VARCHAR(20)
 );
 CREATE TABLE IF NOT EXISTS ngo_codes (
     id INT AUTO_INCREMENT PRIMARY KEY,
