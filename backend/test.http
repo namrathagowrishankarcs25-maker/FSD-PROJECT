@@ -1,9 +1,10 @@
+### Register
 POST http://localhost:5000/register
 Content-Type: application/json
 
 {
-  "name": "User",
-  "email": "user@gmail.com",
+  "name": "User12",
+  "email": "user12@gmail.com",
   "password": "123456",
   "role": "donor"
 }
@@ -18,3 +19,35 @@ Content-Type: application/json
   "email": "user@gmail.com",
   "password": "123456"
 }
+###
+
+### Equipment
+POST http://localhost:5000/equipment
+Content-Type: application/json
+
+{
+  "title": "Wheelchair",
+  "category": "Mobility",
+  "item_condition": "Good",
+  "description": "Lightweight wheelchair",
+  "status": "Available"
+}
+###
+
+###Donation
+POST http://localhost:5000/donation
+Content-Type: application/json
+
+{
+  "donor_name": "Lucky",
+  "donor_email": "lucky@gmail.com",
+  "equipment_id": 1
+}
+###
+
+###Get Donations
+GET http://localhost:5000/donations
+###
+
+###Approve Request
+PUT http://localhost:5000/approve/1
