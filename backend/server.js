@@ -296,34 +296,30 @@ app.get("/donations", (req, res) => {
 });
 // Request Approval Route
 app.put("/approve/:id", (req, res) => {
-
   const requestId = req.params.id;
 
   const sql =
-  "UPDATE requests SET status='Approved' WHERE id=?";
+    "UPDATE requests SET status = 'Approved' WHERE id = ?";
 
-  db.query(
-    sql,
-    [requestId],
-    (err, result) => {
-
-      if (err) {
-
-        return res.status(500).json({
-          message: "Approval Failed"
-        });
-
-      }
-
-      res.json({
-        message: "Request Approved Successfully"
+  db.query(sql, [requestId], (err, result) => {
+    if (err) {
+      console.error("Approval error:", err);
+      return res.status(500).json({
+        message: "Approval Failed"
       });
-
     }
-  );
 
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: "Request not found"
+      });
+    }
+
+    res.json({
+      message: "Request Approved Successfully"
+    });
+  });
 });
-
 app.get("/approve/:id", (req, res) => {
 
   const requestId = req.params.id;
@@ -344,25 +340,32 @@ app.get("/approve/:id", (req, res) => {
 
 });
 //Reject Request Route
-app.get("/reject/:id", (req, res) => {
-
+app.put("/reject/:id", (req, res) => {
   const requestId = req.params.id;
 
-  db.query(
-    "UPDATE requests SET status='Rejected' WHERE id=?",
-    [requestId],
-    (err, result) => {
+  const sql =
+    "UPDATE requests SET status = 'Rejected' WHERE id = ?";
 
-      if (err) {
-        return res.send(err);
-      }
-
-      res.send("Request Rejected Successfully");
-
+  db.query(sql, [requestId], (err, result) => {
+    if (err) {
+      console.error("Rejection error:", err);
+      return res.status(500).json({
+        message: "Rejection Failed"
+      });
     }
-  );
 
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: "Request not found"
+      });
+    }
+
+    res.json({
+      message: "Request Rejected Successfully"
+    });
+  });
 });
+
 app.get("/dashboard", (req, res) => {
 
   db.query(
@@ -394,6 +397,88 @@ app.get("/dashboard", (req, res) => {
 
 });
 
+// Get requests and donations for one user
+app.get("/my-activity", (req, res) => {
+  const email = req.query.email;
+
+  if (!email) {
+    return res.status(400).json({
+      message: "User email is required"
+    });
+  }
+
+  const sql = `
+    SELECT
+      'Request' AS activity_type,
+      r.id AS record_id,
+      e.title AS equipment_title,
+      r.status,
+      r.request_date AS activity_date
+    FROM requests r
+    LEFT JOIN equipment e ON r.equipment_id = e.id
+    WHERE r.requester_email = ?
+
+    UNION ALL
+
+    SELECT
+      'Donation' AS activity_type,
+      d.id AS record_id,
+      e.title AS equipment_title,
+      'Submitted' AS status,
+      d.donation_date AS activity_date
+    FROM donations d
+    LEFT JOIN equipment e ON d.equipment_id = e.id
+    WHERE d.donor_email = ?
+
+    ORDER BY activity_date DESC
+  `;
+
+  db.query(sql, [email, email], (err, results) => {
+    if (err) {
+      console.error("Activity error:", err);
+      return res.status(500).json({
+        message: "Unable to fetch user activity"
+      });
+    }
+
+    res.json(results);
+  });
+});
+
+// Submit an equipment request
+app.post("/requests", (req, res) => {
+  const { equipment_id, requester_name, requester_email } = req.body;
+
+  if (!equipment_id || !requester_name || !requester_email) {
+    return res.status(400).json({
+      message: "Equipment and requester details are required"
+    });
+  }
+
+  const sql = `
+    INSERT INTO requests
+    (equipment_id, requester_name, requester_email, status)
+    VALUES (?, ?, ?, 'Pending')
+  `;
+
+  db.query(
+    sql,
+    [equipment_id, requester_name, requester_email],
+    (err, result) => {
+      if (err) {
+        console.error("Request submission error:", err);
+        return res.status(500).json({
+          message: "Unable to submit request"
+        });
+      }
+
+      res.status(201).json({
+        message: "Request submitted successfully",
+        requestId: result.insertId
+      });
+    }
+  );
+});
 // Start Server
 server.listen(5000, () => {
   console.log("MedRelief backend running on port 5000");
