@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./database");
+const bcrypt = require("bcrypt");
 
 const { GoogleGenAI } = require("@google/genai");
 
@@ -144,22 +145,101 @@ app.get("/register", (req, res) => {
   res.send("Register API is Working");
 });
 // Register User
-app.post("/register", (req, res) => {
+app.post("/register", async (req, res) => {
 
-  const { name, email, password, role, ngoCode } = req.body;
+ const { name, email, password, role, ngoName, ngoCode } = req.body;
 
-  if (!name || !email || !password || !role) {
+ if (!name || !email || !password || !role) {
+  return res.status(400).json({
+   message: "All fields are required"
+  });
+ }
+
+ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+ if (!emailRegex.test(email)) {
+  return res.status(400).json({
+   message: "Invalid email format"
+  });
+ }
+
+ if (password.length < 6) {
+  return res.status(400).json({
+   message: "Password must be at least 6 characters"
+  });
+ }
+
+ db.query(
+  "SELECT * FROM users WHERE email=?",
+  [email],
+  async (err, users) => {
+
+   if (err) {
+    return res.status(500).json({
+     message: "Database error"
+    });
+   }
+
+   if (users.length > 0) {
     return res.status(400).json({
-      message: "All fields are required"
+     message: "Email already exists"
     });
+   }
+
+   const saveUser = async () => {
+
+    const hashedPassword =
+      await bcrypt.hash(password, 10);
+
+    db.query(
+      "INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)",
+      [name, email, hashedPassword, role],
+      (err) => {
+
+       if (err) {
+        return res.status(500).json({
+         message: "Registration failed"
+        });
+       }
+
+       res.json({
+        message: "User Registered Successfully"
+       });
+      }
+    );
+   };
+
+   if (role === "ngo") {
+
+    db.query(
+      "SELECT * FROM ngo_codes WHERE ngo_name=? AND secret_code=?",
+      [ngoName, ngoCode],
+      async (err, ngoResult) => {
+
+       if (err) {
+        return res.status(500).json({
+         message: "Database error"
+        });
+       }
+
+       if (ngoResult.length === 0) {
+        return res.status(401).json({
+         message: "Invalid NGO name or secret code"
+        });
+       }
+
+       await saveUser();
+      }
+    );
+
+   } else {
+
+    await saveUser();
+
+   }
   }
-  if (role === "ngo") {
-
-  if (ngoCode !== "NGO2026") {
-
-    return res.status(401).json({
-      message: "Invalid NGO Secret Code"
-    });
+ );
+});
 
   }
 
@@ -207,33 +287,59 @@ app.get("/users", (req, res) => {
 
 });
 
-app.post("/login", (req, res) => {
-  const { email, password, ngoCode } = req.body;
+app.post("/login", async (req, res) => {
 
-  const sql = "SELECT * FROM users WHERE email = ? AND password = ?";
+ const { email, password } = req.body;
 
-  db.query(sql, [email, password], (err, results) => {
-    if (err) {
-      return res.status(500).json({ message: "Database error" });
-    }
-
-    if (results.length === 0) {
-      return res.status(401).json({ message: "Invalid email or password" });
-    }
-
-    const user = results[0];
-
-    if (user.role === "ngo" && ngoCode !== "NGO2026") {
-      return res.status(401).json({
-        message: "Invalid NGO Secret Authorization Code"
-      });
-    }
-
-    res.json({
-      message: "Login successful",
-      user
-    });
+ if (!email || !password) {
+  return res.status(400).json({
+   message: "Email and password are required"
   });
+ }
+
+ db.query(
+  "SELECT id,name,email,role FROM users WHERE email=?",
+  [email],
+  async (err, results) => {
+
+   if (err) {
+    return res.status(500).json({
+     message: "Database error"
+    });
+   }
+
+   if (results.length === 0) {
+    return res.status(401).json({
+     message: "Invalid email or password"
+    });
+   }
+
+   const user = results[0];
+
+   const validPassword =
+     await bcrypt.compare(
+       password,
+       user.password
+     );
+
+   if (!validPassword) {
+    return res.status(401).json({
+     message: "Invalid email or password"
+    });
+   }
+
+   res.json({
+    message: "Login successful",
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role
+    }
+   });
+
+  }
+ );
 });
 
 //Donation Route
