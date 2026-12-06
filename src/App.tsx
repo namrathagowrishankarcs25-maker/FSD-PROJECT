@@ -553,24 +553,28 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
                 </button>
               </div>
             </label>
-            {isNgo && (
-              <label>
-                7-digit Secret Authorization Code
-                <div className="code-input">
-                  <input
-                    required
-                    maxLength={7}
-                    inputMode="numeric"
-                    pattern="[0-9]{7}"
-                    placeholder="•••••••"
-                  />
-                </div>
-                <small>
-                  <Icon name="shield" size={13} /> Encrypted and visible only to
-                  authorized staff
-                </small>
-              </label>
-            )}
+            
+{isNgo && (
+  <label>
+    7-Character Secret Authorization Code
+    <div className="code-input">
+      <input
+        required
+        type="text"
+        maxLength={7}
+        minLength={7}
+        pattern="[A-Za-z0-9]{7}"
+        placeholder="......."
+        value={ngoCode}
+        onChange={(e) => setNgoCode(e.target.value)}
+      />
+    </div>
+    <small>
+      <Icon name="shield" size={13} /> Authorized NGO staff only
+    </small>
+  </label>
+)}
+
             {error && <p className="error-message">{error}</p>}
             <div className="form-meta">
               <label className="check">
@@ -644,39 +648,51 @@ function EquipmentArt({
   const name = `${title} ${type}`.toLowerCase()
 
   const imageMap: [string[], string][] = [
-    [
-      ["wheelchair", "mobility chair"],
-      "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["oxygen concentrator", "oxygen machine"],
-      "https://images.unsplash.com/photo-1584982751601-97dcc096659c?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["hospital bed", "medical bed", "adjustable bed"],
-      "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["walker", "walking aid", "walking stick"],
-      "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["crutch", "crutches"],
-      "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["nebulizer", "nebuliser"],
-      "https://images.unsplash.com/photo-1584515933487-779824d29309?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["stethoscope"],
-      "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=600&auto=format&fit=crop",
-    ],
-    [
-      ["monitor", "patient monitor", "bp monitor"],
-      "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=600&auto=format&fit=crop",
-    ],
-  ]
+  [
+    ["light wheelchair"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Blue_and_black_wheelchair.jpg",
+  ],
+  [
+    ["wheelchair", "mobility chair"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Wheelchair.jpg",
+  ],
+  [
+    ["oxygen concentrator", "oxygen machine"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Home_oxygen_concentrator.jpg",
+  ],
+  [
+    ["hospital bed", "medical bed", "adjustable bed"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Hospital_bed_for_patients.jpg",
+  ],
+  [
+    ["walker", "walking aid", "walking stick"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Medical_Walker.JPG",
+  ],
+  [
+    ["crutch", "crutches"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Crutches.jpg",
+  ],
+  [
+    ["nebulizer", "nebuliser"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Medical_Nebulizer.jpg",
+  ],
+  [
+    ["bp monitor", "blood pressure monitor"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Blood_pressure_monitor.jpg",
+  ],
+  [
+    ["pulse oximeter", "oximeter"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Pulse_Oximeter.jpg",
+  ],
+  [
+    ["suction machine"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Suction_Machine.jpg",
+  ],
+  [
+    ["commode chair"],
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Portable_commode_chair_(Pakistan)_(5601381776).jpg",
+  ],
+]
 
   const matchedImage = imageMap.find(([keywords]) =>
     keywords.some((word) => name.includes(word))
@@ -708,6 +724,7 @@ function Header({
   user?: any
 }) {
   const [open, setOpen] = useState(false)
+  const [showNotifications, setShowNotifications] = useState(false)
   return (
     <header className="app-header">
       <Logo />
@@ -734,7 +751,20 @@ function Header({
         )}
       </nav>
       <div className="header-actions">
-        <button className="icon-button" aria-label="Notifications">
+        {showNotifications && (
+  <div className="notification-popup">
+    <h3>Notifications</h3>
+    <p>You are all caught up!</p>
+    <button onClick={() => setShowNotifications(false)}>
+      Close
+    </button>
+  </div>
+)}
+        <button
+  className="icon-button"
+  aria-label="Notifications"
+  onClick={() => setShowNotifications(!showNotifications)}
+>
           <Icon name="bell" />
           <i />
         </button>
@@ -982,9 +1012,9 @@ useEffect(() => {
                 <h2>Equipment near you</h2>
                 <p>Verified and ready to support someone new</p>
               </div>
-              <button>
-                View all <Icon name="arrow" size={16} />
-              </button>
+              <button onClick={() => setFilter("All equipment")}>
+  View all <Icon name="arrow" size={16} />
+</button>
             </div>
             
 <div className="item-grid">
@@ -1194,6 +1224,7 @@ function MultiStepForm({
   onView,
   onLogout,
   selectedItem,
+  user,
 }: {
   type: "donate" | "request"
   onView: (v: View) => void
@@ -1203,14 +1234,56 @@ function MultiStepForm({
 }) {
   const [step, setStep] = useState(0)
   const [urgency, setUrgency] = useState("Standard")
+  const [address, setAddress] = useState("")
   const [complete, setComplete] = useState(false)
   const [files, setFiles] = useState(0)
   const steps = type === "donate" ? donorSteps : requestSteps
-  const next = (e: FormEvent) => {
-    e.preventDefault()
-    if (step < 3) setStep(step + 1)
-    else setComplete(true)
+  const next = async (e: FormEvent) => {
+  e.preventDefault()
+
+  if (step < 3) {
+    setStep(step + 1)
+    return
   }
+
+  if (type === "request") {
+    if (!selectedItem?.id || !user?.name || !user?.email) {
+      alert("Missing equipment or user details. Please login again.")
+      return
+    }
+
+    try {
+      const response = await fetch("http://localhost:5000/requests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          equipment_id: selectedItem.id,
+          requester_name: user.name,
+          requester_email: user.email,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || "Request submission failed")
+      }
+
+      alert("Your equipment request was submitted successfully!")
+      setComplete(true)
+
+    } catch (error) {
+      console.error("Request error:", error)
+      alert("Unable to submit your request. Please try again.")
+    }
+
+    return
+  }
+
+  setComplete(true)
+}
   if (complete)
     return (
       <div className="app-shell">
@@ -1290,56 +1363,7 @@ function MultiStepForm({
           ))}
         </div>
         <div className="form-layout">
-        {type === "request" && selectedItem && (
-  <div className="selected-equipment">
-    <div className="selected-equipment-header">
-      <div>
-        <span className="eyebrow">YOUR SELECTED EQUIPMENT</span>
-        <h2>Equipment summary</h2>
-      </div>
-
-      <span className="selected-status">
-        {selectedItem.status}
-      </span>
-    </div>
-
-    <div className="selected-equipment-content">
-      <div className="selected-equipment-image">
-        <EquipmentArt type={`${selectedItem.title} ${selectedItem.category}`} />
-      </div>
-
-      <div className="selected-equipment-info">
-        <h3>{selectedItem.title}</h3>
-
-        <p className="selected-category">
-          {selectedItem.category}
-        </p>
-
-        <p>{selectedItem.description}</p>
-
-        <div className="selected-meta">
-          <span>
-            <b>Condition</b>
-            {selectedItem.item_condition}
-          </span>
-
-          <span>
-            <b>Availability</b>
-            {selectedItem.status}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => onView("dashboard")}
-        >
-          Choose another item
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+        
           <form className="main-form" onSubmit={next}>
             <div className="form-card">
               <div className="form-card-title">
@@ -1347,7 +1371,17 @@ function MultiStepForm({
                 <h2>{getStepTitle(type, step)}</h2>
                 <p>{getStepDescription(type, step)}</p>
               </div>
-              {renderFormStep(type, step, urgency, setUrgency, files, setFiles)}
+              {renderFormStep(
+  type,
+  step,
+  urgency,
+  setUrgency,
+  files,
+  setFiles,
+  setStep,
+  address,
+  setAddress
+)}
             </div>
             <div className="form-buttons">
               <button
@@ -1455,6 +1489,9 @@ function renderFormStep(
   setUrgency: (v: string) => void,
   files: number,
   setFiles: (n: number) => void,
+  setStep: (step: number) => void,
+  address: string,
+  setAddress: (value: string) => void,
 ) {
   if (type === "donate" && step === 0)
     return (
@@ -1533,7 +1570,8 @@ function renderFormStep(
         </label>
       </div>
     )
-  if (type === "donate" && step === 2) return <AddressFields pickup />
+  if (type === "donate" && step === 2)
+  return <AddressFields pickup address={address} setAddress={setAddress} />
   if (type === "request" && step === 0)
     return (
       <div className="fields">
@@ -1629,7 +1667,8 @@ function renderFormStep(
         </label>
       </div>
     )
-  if (type === "request" && step === 2) return <AddressFields />
+  if (type === "request" && step === 2)
+  return <AddressFields address={address} setAddress={setAddress} />
   return (
     <div className="review-box">
       <div>
@@ -1644,7 +1683,9 @@ function renderFormStep(
               : "Wheelchair · Standard urgency"}
           </b>
         </p>
-        <button type="button">Edit</button>
+        <button type="button" onClick={() => setStep(0)}>
+  Edit
+</button>
       </div>
       <div>
         <span>
@@ -1652,9 +1693,11 @@ function renderFormStep(
         </span>
         <p>
           <small>{type === "donate" ? "PICKUP" : "DELIVERY"}</small>
-          <b>24 Green Park Road, New Delhi</b>
+          <b>{address || "Address not entered"}</b>
         </p>
-        <button type="button">Edit</button>
+        <button type="button" onClick={() => setStep(2)}>
+  Edit
+</button>
       </div>
       <div>
         <span>
@@ -1673,12 +1716,25 @@ function renderFormStep(
   )
 }
 
-function AddressFields({ pickup = false }: { pickup?: boolean }) {
+function AddressFields({
+  pickup = false,
+  address,
+  setAddress,
+}: {
+  pickup?: boolean
+  address: string
+  setAddress: (value: string) => void
+}) {
   return (
     <div className="fields">
       <label>
         Full address
-        <textarea required placeholder="House / flat number, street, area" />
+        <textarea
+          required
+          placeholder="House / flat number, street, area"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
       </label>
       <div className="two-col">
         <label>
@@ -1986,9 +2042,14 @@ export default function App() {
   return (
     <Login
       onLogin={(loggedInUser) => {
-        setUser(loggedInUser)
-        setView(loggedInUser.role === "ngo" ? "ngo" : "dashboard")
-      }}
+  setUser(loggedInUser);
+
+  if (loggedInUser.role === "ngo") {
+    setView("ngo");
+  } else {
+    setView("dashboard");
+  }
+}}
     />
   )
   if (view === "dashboard")
@@ -2013,11 +2074,14 @@ export default function App() {
     return <NgoDashboard onView={setView} onLogout={() => setView("login")} />
   return (
     <MultiStepForm
-  type={view}
-  user={user}
+  type={view === "donate" ? "donate" : "request"}
   onView={setView}
-  onLogout={() => setView("login")}
+  onLogout={() => {
+    setUser(null)
+    setView("login")
+  }}
   selectedItem={selectedItem}
+  user={user}
 />
   )
 }
