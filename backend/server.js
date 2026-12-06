@@ -1,8 +1,85 @@
+require("dotenv").config();
+
 const express = require("express");
+const cors = require("cors");
 const db = require("./database");
 
-const app = express();
+const { GoogleGenAI } = require("@google/genai");
 
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+});
+
+const app = express();
+const http = require("http");
+const WebSocket = require("ws");
+const server = http.createServer(app);
+const wss = new WebSocket.Server({
+  server,
+  path: "/gemini-live",
+});
+
+
+wss.on("connection", (clientSocket) => {
+  console.log("Frontend connected to MedRelief AI");
+
+  clientSocket.on("message", async (data) => {
+    try {
+      const message = JSON.parse(data.toString());
+
+      if (message.type !== "text" || !message.text?.trim()) {
+        return;
+      }
+
+      const stream = await ai.models.generateContentStream({
+        model: "gemini-3.5-flash-lite",
+        contents: message.text,
+        config: {
+          systemInstruction:
+            "You are MedRelief AI. Help users with medical equipment donations and requests. Be friendly and helpful. Do not diagnose medical conditions or prescribe treatment.",
+        },
+      });
+
+      for await (const chunk of stream) {
+        if (
+          chunk.text &&
+          clientSocket.readyState === WebSocket.OPEN
+        ) {
+          clientSocket.send(
+            JSON.stringify({
+              type: "response",
+              text: chunk.text,
+            })
+          );
+        }
+      }
+
+      if (clientSocket.readyState === WebSocket.OPEN) {
+        clientSocket.send(
+          JSON.stringify({ type: "done" })
+        );
+      }
+
+    } catch (error) {
+      console.error("Gemini error:", error);
+
+      if (clientSocket.readyState === WebSocket.OPEN) {
+        clientSocket.send(
+          JSON.stringify({
+            type: "error",
+            text: "Sorry, something went wrong. Please try again.",
+          })
+        );
+      }
+    }
+  });
+
+  clientSocket.on("close", () => {
+    console.log("Frontend disconnected from MedRelief AI");
+  });
+});
+
+app.use(cors());
 app.use(express.json());
 
 // Home Route
@@ -318,6 +395,7 @@ app.get("/dashboard", (req, res) => {
 });
 
 // Start Server
-app.listen(5000, () => {
-  console.log("Server Running on Port 5000");
+server.listen(5000, () => {
+  console.log("MedRelief backend running on port 5000");
+  console.log("Gemini Live WebSocket: ws://localhost:5000/gemini-live");
 });
