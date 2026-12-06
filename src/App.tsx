@@ -1,4 +1,5 @@
-import { FormEvent, ReactNode, useMemo, useState } from "react"
+import GeminiAssistant from "./components/GeminiAssistant";
+import { FormEvent, ReactNode, useEffect ,useMemo, useState } from "react"
 
 type View = "login" | "dashboard" | "donate" | "request" | "ngo"
 type IconName = "arrow" | "bell" | "box" | "check" | "chevron" | "clock" | "close" | "heart" | "home" | "image" | "location" | "logout" | "menu" | "plus" | "search" | "shield" | "truck" | "user" | "users"
@@ -355,14 +356,80 @@ function NgoIllustration() {
   )
 }
 
-function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
+function Login({ onLogin }: { onLogin: (user: any) => void }) {
   const [isNgo, setIsNgo] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    onLogin(isNgo)
-  }
+  const [isRegister, setIsRegister] = useState(false)
 
+  const [name, setName] = useState("")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [ngoCode, setNgoCode] = useState("")
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
+  const submit = async (e: FormEvent) => {
+  e.preventDefault()
+  setError("")
+  setLoading(true)
+        if (isRegister) {
+      try {
+        const response = await fetch("http://localhost:5000/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            role: "community",
+          }),
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          setError(data.message || "Registration failed")
+          return
+        }
+
+        setIsRegister(false)
+        setName("")
+        setEmail("")
+        setPassword("")
+        setError("Account created successfully! Please log in.")
+        return
+      } catch (error) {
+        setError("Cannot connect to the server.")
+        return
+      } finally {
+        setLoading(false)
+      }
+    }
+  try {
+    const response = await fetch("http://localhost:5000/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      setError(data.message || "Login failed")
+      return
+    }
+
+    onLogin(data.user)
+  } catch (error) {
+    setError("Cannot connect to the server. Check whether your backend is running.")
+  } finally {
+    setLoading(false)
+  }
+}
   return (
     <main className="login-page">
       <section className={`login-visual ${isNgo ? "ngo-visual" : ""}`}>
@@ -427,6 +494,21 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
             </div>
           </div>
           <form onSubmit={submit}>
+            {isRegister && (
+  <label>
+    Full Name
+    <div className="input-wrap">
+      <Icon name="user" size={18} />
+      <input
+        required
+        type="text"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Enter your full name"
+      />
+    </div>
+  </label>
+)}
             {isNgo && (
               <label>
                 Organization ID
@@ -437,16 +519,18 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
               </label>
             )}
             <label>
-              {isNgo ? "Staff email" : "Email or phone number"}
+              {isNgo ? "Staff email" : "Email address"}
               <div className="input-wrap">
                 <Icon name={isNgo ? "user" : "user"} size={18} />
                 <input
-                  required
-                  type={isNgo ? "email" : "text"}
-                  placeholder={
-                    isNgo ? "name@organization.org" : "you@example.com"
-                  }
-                />
+  required
+  type="email"
+  value={email}
+  onChange={(e) => setEmail(e.target.value)}
+  placeholder={
+    isNgo ? "name@organization.org" : "you@example.com"
+  }
+/>
               </div>
             </label>
             <label>
@@ -454,10 +538,12 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
               <div className="input-wrap">
                 <Icon name="shield" size={18} />
                 <input
-                  required
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
-                />
+  required
+  type={showPassword ? "text" : "password"}
+  value={password}
+  onChange={(e) => setPassword(e.target.value)}
+  placeholder="Enter your password"
+/>
                 <button
                   type="button"
                   className="text-action"
@@ -469,14 +555,14 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
             </label>
             {isNgo && (
               <label>
-                6-digit Secret Authorization Code
+                7-digit Secret Authorization Code
                 <div className="code-input">
                   <input
                     required
-                    maxLength={6}
+                    maxLength={7}
                     inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    placeholder="••••••"
+                    pattern="[0-9]{7}"
+                    placeholder="•••••••"
                   />
                 </div>
                 <small>
@@ -485,16 +571,25 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
                 </small>
               </label>
             )}
+            {error && <p className="error-message">{error}</p>}
             <div className="form-meta">
               <label className="check">
                 <input type="checkbox" /> Keep me signed in
               </label>
               <button type="button">Forgot password?</button>
             </div>
-            <button className="primary full" type="submit">
-              {isNgo ? "Access NGO portal" : "Sign in securely"}
-              <Icon name="arrow" size={18} />
-            </button>
+            <button
+  className="primary full"
+  type="submit"
+  disabled={loading}
+>
+  {loading
+    ? "Please wait..."
+    : isNgo
+      ? "Access NGO portal"
+      : "Sign in securely"}
+  {!loading && <Icon name="arrow" size={18} />}
+</button>
           </form>
           {!isNgo && (
             <>
@@ -510,8 +605,17 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
                 </button>
               </div>
               <p className="signup">
-                New to MedRelief? <button>Create an account</button>
-              </p>
+  {isRegister ? "Already have an account?" : "New to MedRelief?"}
+  <button
+    type="button"
+    onClick={() => {
+      setIsRegister(!isRegister)
+      setError("")
+    }}
+  >
+    {isRegister ? "Login" : "Create an account"}
+  </button>
+</p>
             </>
           )}
           {isNgo && (
@@ -530,38 +634,7 @@ function Login({ onLogin }: { onLogin: (isNgo: boolean) => void }) {
   )
 }
 
-const items = [
-  {
-    id: 1,
-    title: "Lightweight Wheelchair",
-    category: "Wheelchairs",
-    condition: "Like New",
-    location: "2.4 km away",
-    rating: "4.9",
-    donor: "HopeCare Foundation",
-    color: "#dbeaf0",
-  },
-  {
-    id: 2,
-    title: "Oxygen Concentrator",
-    category: "Oxygen Concentrators",
-    condition: "Gently Used",
-    location: "4.8 km away",
-    rating: "4.8",
-    donor: "CareBridge NGO",
-    color: "#e5f2ed",
-  },
-  {
-    id: 3,
-    title: "Adjustable Medical Bed",
-    category: "Beds",
-    condition: "Like New",
-    location: "7.1 km away",
-    rating: "4.9",
-    donor: "Asha Health Trust",
-    color: "#e7edf4",
-  },
-]
+const items: any[] = []
 
 function EquipmentArt({ type }: { type: string }) {
   if (type === "Wheelchairs")
@@ -643,10 +716,12 @@ function Header({
   onView,
   onLogout,
   ngo = false,
+  user,
 }: {
   onView: (v: View) => void
   onLogout: () => void
   ngo?: boolean
+  user?: any
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -663,7 +738,7 @@ function Header({
           <>
             <button onClick={() => onView("dashboard")}>Find equipment</button>
             <button onClick={() => onView("donate")}>Donate</button>
-            <button onClick={() => onView("request")}>My activity</button>
+            <button onClick={() => onView("request")}>Requests</button>
           </>
         )}
         {ngo && (
@@ -679,11 +754,34 @@ function Header({
           <Icon name="bell" />
           <i />
         </button>
-        <button className="profile" onClick={onLogout}>
-          <span>{ngo ? "HN" : "AM"}</span>
-          <b>{ngo ? "Hope Network" : "Aarav Mehta"}</b>
+        <button className="profile" onClick={() => setOpen(!open)}>
+          <span>
+  {ngo
+    ? "HN"
+    : user?.name
+        ?.split(" ")
+        .map((part: string) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase() || "U"}
+</span>
+
+<b>{ngo ? "Hope Network" : user?.name || "User"}</b>
           <Icon name="chevron" size={16} />
         </button>
+        {open && (
+  <div className="profile-menu">
+    <button onClick={() => setOpen(false)}>
+      <Icon name="user" size={16} />
+      My Profile
+    </button>
+
+    <button onClick={onLogout}>
+      <Icon name="logout" size={16} />
+      Logout
+    </button>
+  </div>
+)}
         <button className="menu-button" onClick={() => setOpen(!open)}>
           <Icon name={open ? "close" : "menu"} />
         </button>
@@ -693,16 +791,37 @@ function Header({
 }
 
 function Dashboard({
+  user,
   onView,
   onLogout,
+  selectedItem,
+  onSelectItem,
 }: {
+  user: any
   onView: (v: View) => void
   onLogout: () => void
+  selectedItem: any
+  onSelectItem: (item: any) => void
 }) {
   const [filter, setFilter] = useState("All equipment")
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<"active" | "history">("active")
   const [saved, setSaved] = useState<number[]>([])
+  useEffect(() => {
+  fetch("http://localhost:5000/equipment")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to fetch equipment")
+      }
+      return response.json()
+    })
+    .then((data) => {
+      onSelectItem(data)
+    })
+    .catch((error) => {
+      console.error("Error fetching equipment:", error)
+    })
+}, [])
   const filtered = useMemo(
     () =>
       items.filter(
@@ -710,7 +829,7 @@ function Dashboard({
           (filter === "All equipment" || i.category === filter) &&
           i.title.toLowerCase().includes(query.toLowerCase()),
       ),
-    [filter, query],
+    [items, filter, query],
   )
   const suggestions =
     query.length > 1
@@ -719,12 +838,26 @@ function Dashboard({
 
   return (
     <div className="app-shell">
-      <Header onView={onView} onLogout={onLogout} />
+      <Header user={user} onView={onView} onLogout={onLogout} />
       <main>
         <section className="welcome">
           <div>
             <span className="eyebrow">Community dashboard</span>
-            <h1>Good morning, Aarav</h1>
+            <h1>
+  Good morning,{" "}
+  {(
+    user?.name?.trim() ||
+    user?.email?.split("@")[0] ||
+    "User"
+  )
+    .charAt(0)
+    .toUpperCase() +
+    (
+      user?.name?.trim() ||
+      user?.email?.split("@")[0] ||
+      "User"
+    ).slice(1)}
+</h1>
             <p>Let’s help the right equipment reach the right person today.</p>
           </div>
           <div className="trust-badge">
@@ -742,7 +875,13 @@ function Dashboard({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search wheelchairs, oxygen equipment, beds..."
             />
-            <button>Search</button>
+            <button
+  onClick={() => {
+    setQuery(query.trim())
+  }}
+>
+  Search
+</button>
             {suggestions.length > 0 && (
               <div className="suggestions">
                 {suggestions.map((s) => (
@@ -818,9 +957,9 @@ function Dashboard({
                   <article className="item-card" key={item.id}>
                     <div
                       className="item-image"
-                      style={{ background: item.color }}
+                      style={{ background: "#f0dbe6" }}
                     >
-                      <span className="condition">{item.condition}</span>
+                      <span className="condition">{item.item_condition}</span>
                       <button
                         className={
                           saved.includes(item.id) ? "save active" : "save"
@@ -841,18 +980,14 @@ function Dashboard({
                     <div className="item-body">
                       <span className="item-category">{item.category}</span>
                       <h3>{item.title}</h3>
-                      <p>
-                        <Icon name="location" size={14} />
-                        {item.location}
-                      </p>
+                      <p>{item.description}</p>
                       <div className="verified">
-                        <Icon name="shield" size={15} />
-                        <span>{item.donor}</span>
-                        <b>★ {item.rating}</b>
-                      </div>
-                      <button onClick={() => onView("request")}>
-                        View details <Icon name="arrow" size={15} />
-                      </button>
+  <Icon name="shield" size={15} />
+  <span>{item.status}</span>
+</div>
+                      <button onClick={() => onSelectItem(item)}>
+  View details <Icon name="arrow" size={15} />
+</button>
                     </div>
                   </article>
                 ))
@@ -916,7 +1051,7 @@ function Dashboard({
                   <span>RS</span>
                   <div>
                     <small>Your delivery volunteer</small>
-                    <b>Riya Sharma · ★ 4.9</b>
+                    <b>Delivery volunteer not assigned</b>
                   </div>
                   <button>Contact</button>
                 </div>
@@ -956,7 +1091,31 @@ function Dashboard({
           </aside>
         </section>
       </main>
-      <MobileNav onView={onView} />
+      {selectedItem && (
+  <div className="details-overlay">
+    <div className="details-modal">
+      <button
+        className="details-close"
+        onClick={() => onSelectItem(null)}
+      >
+        ×
+      </button>
+
+      <h2>{selectedItem.title}</h2>
+
+      <p><b>Category:</b> {selectedItem.category}</p>
+
+      <p><b>Condition:</b> {selectedItem.item_condition}</p>
+
+      <p><b>Description:</b> {selectedItem.description}</p>
+
+      <p><b>Status:</b> {selectedItem.status}</p>
+
+    </div>
+  </div>
+)}
+
+<MobileNav onView={onView} />
     </div>
   )
 }
@@ -994,10 +1153,12 @@ function MultiStepForm({
   type,
   onView,
   onLogout,
+  selectedItem,
 }: {
   type: "donate" | "request"
   onView: (v: View) => void
   onLogout: () => void
+  selectedItem?: any
 }) {
   const [step, setStep] = useState(0)
   const [urgency, setUrgency] = useState("Standard")
@@ -1088,6 +1249,56 @@ function MultiStepForm({
           ))}
         </div>
         <div className="form-layout">
+        {type === "request" && selectedItem && (
+  <div className="selected-equipment">
+    <div className="selected-equipment-header">
+      <div>
+        <span className="eyebrow">YOUR SELECTED EQUIPMENT</span>
+        <h2>Equipment summary</h2>
+      </div>
+
+      <span className="selected-status">
+        {selectedItem.status}
+      </span>
+    </div>
+
+    <div className="selected-equipment-content">
+      <div className="selected-equipment-image">
+        <EquipmentArt type={selectedItem.category} />
+      </div>
+
+      <div className="selected-equipment-info">
+        <h3>{selectedItem.title}</h3>
+
+        <p className="selected-category">
+          {selectedItem.category}
+        </p>
+
+        <p>{selectedItem.description}</p>
+
+        <div className="selected-meta">
+          <span>
+            <b>Condition</b>
+            {selectedItem.item_condition}
+          </span>
+
+          <span>
+            <b>Availability</b>
+            {selectedItem.status}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => onView("dashboard")}
+        >
+          Choose another item
+        </button>
+      </div>
+    </div>
+  </div>
+)}
           <form className="main-form" onSubmit={next}>
             <div className="form-card">
               <div className="form-card-title">
@@ -1728,17 +1939,43 @@ function NgoDashboard({
 
 export default function App() {
   const [view, setView] = useState<View>("login")
+  const [user, setUser] = useState<any>(null)
+  const [selectedItem, setSelectedItem] = useState<any>(null)
   if (view === "login")
-    return <Login onLogin={(ngo) => setView(ngo ? "ngo" : "dashboard")} />
+  return (
+    <Login
+      onLogin={(loggedInUser) => {
+        setUser(loggedInUser)
+        setView(loggedInUser.role === "ngo" ? "ngo" : "dashboard")
+      }}
+    />
+  )
   if (view === "dashboard")
-    return <Dashboard onView={setView} onLogout={() => setView("login")} />
+  return (
+    <>
+      <Dashboard
+  user={user}
+  onView={setView}
+  onLogout={() => {
+    setUser(null)
+    setSelectedItem(null)
+    setView("login")
+  }}
+  selectedItem={selectedItem}
+  onSelectItem={setSelectedItem}
+/>
+
+      <GeminiAssistant />
+    </>
+  )
   if (view === "ngo")
     return <NgoDashboard onView={setView} onLogout={() => setView("login")} />
   return (
     <MultiStepForm
-      type={view}
-      onView={setView}
-      onLogout={() => setView("login")}
-    />
+  type={view}
+  onView={setView}
+  onLogout={() => setView("login")}
+  selectedItem={selectedItem}
+/>
   )
 }
