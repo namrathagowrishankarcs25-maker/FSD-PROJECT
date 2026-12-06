@@ -18,8 +18,14 @@ CREATE TABLE IF NOT EXISTS equipment (
 CREATE TABLE IF NOT EXISTS ngo_codes (
     id INT AUTO_INCREMENT PRIMARY KEY,
     ngo_name VARCHAR(100),
-    secret_code VARCHAR(100)
+    secret_code VARCHAR(100) 
 );
+INSERT INTO ngo_codes
+(ngo_name,secret_code)
+VALUES
+('Helping Hands','HH2026'),
+('Care Foundation','CF2026'),
+('Health Connect','HC2026');
 CREATE TABLE requests (
     id INT AUTO_INCREMENT PRIMARY KEY,
     equipment_id INT,
