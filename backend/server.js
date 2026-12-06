@@ -208,37 +208,34 @@ app.get("/users", (req, res) => {
 });
 
 app.post("/login", (req, res) => {
+  const { email, password, ngoCode } = req.body;
 
-  const { email, password } = req.body;
+  const sql = "SELECT * FROM users WHERE email = ? AND password = ?";
 
-  const sql =
-    "SELECT * FROM users WHERE email = ? AND password = ?";
-
-  db.query(
-    sql,
-    [email, password],
-    (err, results) => {
-
-      if (err) {
-        return res.status(500).json({
-          message: "Database Error"
-        });
-      }
-
-      if (results.length === 0) {
-        return res.status(401).json({
-          message: "Invalid Email or Password"
-        });
-      }
-
-      res.json({
-        message: "Login Successful",
-        user: results[0]
-      });
-
+  db.query(sql, [email, password], (err, results) => {
+    if (err) {
+      return res.status(500).json({ message: "Database error" });
     }
-  );
+
+    if (results.length === 0) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const user = results[0];
+
+    if (user.role === "ngo" && ngoCode !== "NGO2026") {
+      return res.status(401).json({
+        message: "Invalid NGO Secret Authorization Code"
+      });
+    }
+
+    res.json({
+      message: "Login successful",
+      user
+    });
+  });
 });
+
 //Donation Route
 app.post("/donation", (req, res) => {
 
@@ -295,11 +292,15 @@ app.get("/donations", (req, res) => {
 
 });
 // Request Approval Route
+
 app.put("/approve/:id", (req, res) => {
   const requestId = req.params.id;
 
-  const sql =
-    "UPDATE requests SET status = 'Approved' WHERE id = ?";
+  const sql = `
+    UPDATE requests
+    SET status = 'Approved'
+    WHERE id = ?
+  `;
 
   db.query(sql, [requestId], (err, result) => {
     if (err) {
@@ -315,11 +316,52 @@ app.put("/approve/:id", (req, res) => {
       });
     }
 
-    res.json({
-      message: "Request Approved Successfully"
-    });
+    // Get the requester's details
+    db.query(
+      `SELECT requester_email, equipment.title
+       FROM requests
+       JOIN equipment ON requests.equipment_id = equipment.id
+       WHERE requests.id = ?`,
+      [requestId],
+      (err, results) => {
+        if (err) {
+          console.error("Request details error:", err);
+          return res.status(500).json({
+            message: "Request approved, but notification failed"
+          });
+        }
+
+        const { requester_email, title } = results[0];
+
+        // Create notification
+        db.query(
+          `INSERT INTO notifications
+           (user_email, message, notification_type, related_id)
+           VALUES (?, ?, ?, ?)`,
+          [
+            requester_email,
+            `Your request for ${title} has been approved!`,
+            "Request Approved",
+            requestId
+          ],
+          (err) => {
+            if (err) {
+              console.error("Notification error:", err);
+              return res.status(500).json({
+                message: "Request approved, but notification failed"
+              });
+            }
+
+            res.json({
+              message: "Request approved and notification created"
+            });
+          }
+        );
+      }
+    );
   });
 });
+
 app.get("/approve/:id", (req, res) => {
 
   const requestId = req.params.id;
@@ -340,30 +382,70 @@ app.get("/approve/:id", (req, res) => {
 
 });
 //Reject Request Route
+
 app.put("/reject/:id", (req, res) => {
   const requestId = req.params.id;
 
-  const sql =
-    "UPDATE requests SET status = 'Rejected' WHERE id = ?";
+  db.query(
+    `UPDATE requests SET status = 'Rejected' WHERE id = ?`,
+    [requestId],
+    (err, result) => {
+      if (err) {
+        console.error("Rejection error:", err);
+        return res.status(500).json({
+          message: "Rejection Failed"
+        });
+      }
 
-  db.query(sql, [requestId], (err, result) => {
-    if (err) {
-      console.error("Rejection error:", err);
-      return res.status(500).json({
-        message: "Rejection Failed"
-      });
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          message: "Request not found"
+        });
+      }
+
+      db.query(
+        `SELECT requester_email, equipment.title
+         FROM requests
+         JOIN equipment ON requests.equipment_id = equipment.id
+         WHERE requests.id = ?`,
+        [requestId],
+        (err, results) => {
+          if (err) {
+            console.error("Request details error:", err);
+            return res.status(500).json({
+              message: "Request rejected, but notification failed"
+            });
+          }
+
+          const { requester_email, title } = results[0];
+
+          db.query(
+            `INSERT INTO notifications
+             (user_email, message, notification_type, related_id)
+             VALUES (?, ?, ?, ?)`,
+            [
+              requester_email,
+              `Your request for ${title} has been rejected.`,
+              "Request Rejected",
+              requestId
+            ],
+            (err) => {
+              if (err) {
+                console.error("Notification error:", err);
+                return res.status(500).json({
+                  message: "Request rejected, but notification failed"
+                });
+              }
+
+              res.json({
+                message: "Request rejected and notification created"
+              });
+            }
+          );
+        }
+      );
     }
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({
-        message: "Request not found"
-      });
-    }
-
-    res.json({
-      message: "Request Rejected Successfully"
-    });
-  });
+  );
 });
 
 app.get("/dashboard", (req, res) => {
@@ -449,12 +531,6 @@ app.get("/my-activity", (req, res) => {
 app.post("/requests", (req, res) => {
   const { equipment_id, requester_name, requester_email } = req.body;
 
-  if (!equipment_id || !requester_name || !requester_email) {
-    return res.status(400).json({
-      message: "Equipment and requester details are required"
-    });
-  }
-
   const sql = `
     INSERT INTO requests
     (equipment_id, requester_name, requester_email, status)
@@ -466,10 +542,7 @@ app.post("/requests", (req, res) => {
     [equipment_id, requester_name, requester_email],
     (err, result) => {
       if (err) {
-        console.error("Request submission error:", err);
-        return res.status(500).json({
-          message: "Unable to submit request"
-        });
+        return res.status(500).json({ message: "Database error" });
       }
 
       res.status(201).json({
@@ -479,6 +552,96 @@ app.post("/requests", (req, res) => {
     }
   );
 });
+
+// ===============================
+// NOTIFICATION ROUTES
+// ===============================
+
+// Get notifications for one user
+app.get("/notifications", (req, res) => {
+  const email = req.query.email;
+
+  if (!email) {
+    return res.status(400).json({
+      message: "User email is required"
+    });
+  }
+
+  const sql = `
+    SELECT *
+    FROM notifications
+    WHERE user_email = ?
+    ORDER BY created_at DESC
+  `;
+
+  db.query(sql, [email], (err, results) => {
+    if (err) {
+      console.error("Notification fetch error:", err);
+      return res.status(500).json({
+        message: "Unable to fetch notifications"
+      });
+    }
+
+    res.json(results);
+  });
+});
+
+// Mark one notification as read
+app.put("/notifications/:id/read", (req, res) => {
+  const notificationId = req.params.id;
+
+  db.query(
+    "UPDATE notifications SET is_read = 1 WHERE id = ?",
+    [notificationId],
+    (err, result) => {
+      if (err) {
+        console.error("Notification update error:", err);
+        return res.status(500).json({
+          message: "Unable to update notification"
+        });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          message: "Notification not found"
+        });
+      }
+
+      res.json({
+        message: "Notification marked as read"
+      });
+    }
+  );
+});
+
+// Mark all notifications as read for one user
+app.put("/notifications/read-all", (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({
+      message: "User email is required"
+    });
+  }
+
+  db.query(
+    "UPDATE notifications SET is_read = 1 WHERE user_email = ?",
+    [email],
+    (err) => {
+      if (err) {
+        console.error("Mark all read error:", err);
+        return res.status(500).json({
+          message: "Unable to update notifications"
+        });
+      }
+
+      res.json({
+        message: "All notifications marked as read"
+      });
+    }
+  );
+});
+
 // Start Server
 server.listen(5000, () => {
   console.log("MedRelief backend running on port 5000");
