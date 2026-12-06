@@ -634,81 +634,65 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
   )
 }
 
-const items: any[] = []
+function EquipmentArt({
+  type,
+  title = "",
+}: {
+  type: string
+  title?: string
+}) {
+  const name = `${title} ${type}`.toLowerCase()
 
-function EquipmentArt({ type }: { type: string }) {
-  if (type === "Wheelchairs")
-    return (
-      <svg viewBox="0 0 220 135">
-        <circle
-          cx="100"
-          cy="84"
-          r="34"
-          fill="none"
-          stroke="#36789a"
-          strokeWidth="7"
-        />
-        <circle cx="100" cy="84" r="5" fill="#36789a" />
-        <path
-          d="M89 23h23l12 52h43l-11 35h-40M92 31l-14 34h46M165 75l9 35"
-          fill="none"
-          stroke="#295f7b"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="170" cy="112" r="10" fill="#65bfa8" />
-      </svg>
-    )
-  if (type === "Beds")
-    return (
-      <svg viewBox="0 0 220 135">
-        <path
-          d="M35 87h153v22H35z"
-          fill="#fff"
-          stroke="#36789a"
-          strokeWidth="5"
-        />
-        <path d="M43 57h59c14 0 24 11 24 24v6H43Z" fill="#89cbb8" />
-        <path
-          d="M35 45v70M188 66v49M45 109v13M178 109v13"
-          stroke="#295f7b"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        <rect x="49" y="63" width="45" height="18" rx="8" fill="#fff" />
-      </svg>
-    )
+  const imageMap: [string[], string][] = [
+    [
+      ["wheelchair", "mobility chair"],
+      "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["oxygen concentrator", "oxygen machine"],
+      "https://images.unsplash.com/photo-1584982751601-97dcc096659c?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["hospital bed", "medical bed", "adjustable bed"],
+      "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["walker", "walking aid", "walking stick"],
+      "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["crutch", "crutches"],
+      "https://images.unsplash.com/photo-1516549655169-df83a0774514?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["nebulizer", "nebuliser"],
+      "https://images.unsplash.com/photo-1584515933487-779824d29309?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["stethoscope"],
+      "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=600&auto=format&fit=crop",
+    ],
+    [
+      ["monitor", "patient monitor", "bp monitor"],
+      "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=600&auto=format&fit=crop",
+    ],
+  ]
+
+  const matchedImage = imageMap.find(([keywords]) =>
+    keywords.some((word) => name.includes(word))
+  )
+
+  const image =
+    matchedImage?.[1] ||
+    "https://images.unsplash.com/photo-1584982751601-97dcc096659c?w=600&auto=format&fit=crop"
+
   return (
-    <svg viewBox="0 0 220 135">
-      <rect
-        x="76"
-        y="20"
-        width="73"
-        height="96"
-        rx="13"
-        fill="#fff"
-        stroke="#36789a"
-        strokeWidth="5"
-      />
-      <rect x="89" y="33" width="47" height="28" rx="5" fill="#dff3ed" />
-      <circle cx="112" cy="47" r="7" fill="#65bfa8" />
-      <path
-        d="M94 77h35M94 89h22"
-        stroke="#9ab8c5"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M148 89c21 0 20 31 34 32"
-        fill="none"
-        stroke="#295f7b"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      <circle cx="92" cy="121" r="6" fill="#295f7b" />
-      <circle cx="134" cy="121" r="6" fill="#295f7b" />
-    </svg>
+    <img
+      src={image}
+      alt={title || type}
+      className="equipment-photo"
+      loading="lazy"
+    />
   )
 }
 
@@ -807,21 +791,72 @@ function Dashboard({
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<"active" | "history">("active")
   const [saved, setSaved] = useState<number[]>([])
+  const [activities, setActivities] = useState<any[]>([])
+const [activityLoading, setActivityLoading] = useState(true)
+const [activityError, setActivityError] = useState("")
+  const [items, setItems] = useState<any[]>([])
+const [loading, setLoading] = useState(true)
+const [equipmentError, setEquipmentError] = useState("")
   useEffect(() => {
-  fetch("http://localhost:5000/equipment")
-    .then((response) => {
+  const loadEquipment = async () => {
+    try {
+      setLoading(true)
+      setEquipmentError("")
+
+      const response = await fetch("http://localhost:5000/equipment")
+
       if (!response.ok) {
         throw new Error("Failed to fetch equipment")
       }
-      return response.json()
-    })
-    .then((data) => {
-      onSelectItem(data)
-    })
-    .catch((error) => {
+
+      const data = await response.json()
+
+      setItems(Array.isArray(data) ? data : [])
+    } catch (error) {
       console.error("Error fetching equipment:", error)
-    })
+      setEquipmentError("Unable to load equipment. Please try again.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  loadEquipment()
 }, [])
+
+useEffect(() => {
+  const loadMyActivity = async () => {
+    if (!user?.email) {
+      setActivities([])
+      setActivityLoading(false)
+      return
+    }
+
+    try {
+      setActivityLoading(true)
+      setActivityError("")
+
+      const response = await fetch(
+        `http://localhost:5000/my-activity?email=${encodeURIComponent(user.email)}`
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load requests")
+      }
+
+      setActivities(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error("Requests loading error:", error)
+      setActivityError("Unable to load your requests.")
+    } finally {
+      setActivityLoading(false)
+    }
+  }
+
+  loadMyActivity()
+}, [user?.email])
+
   const filtered = useMemo(
     () =>
       items.filter(
@@ -951,144 +986,149 @@ function Dashboard({
                 View all <Icon name="arrow" size={16} />
               </button>
             </div>
-            <div className="item-grid">
-              {filtered.length ? (
-                filtered.map((item) => (
-                  <article className="item-card" key={item.id}>
-                    <div
-                      className="item-image"
-                      style={{ background: "#f0dbe6" }}
-                    >
-                      <span className="condition">{item.item_condition}</span>
-                      <button
-                        className={
-                          saved.includes(item.id) ? "save active" : "save"
-                        }
-                        onClick={() =>
-                          setSaved((s) =>
-                            s.includes(item.id)
-                              ? s.filter((x) => x !== item.id)
-                              : [...s, item.id],
-                          )
-                        }
-                        aria-label="Save item"
-                      >
-                        <Icon name="heart" size={18} />
-                      </button>
-                      <EquipmentArt type={item.category} />
-                    </div>
-                    <div className="item-body">
-                      <span className="item-category">{item.category}</span>
-                      <h3>{item.title}</h3>
-                      <p>{item.description}</p>
-                      <div className="verified">
+            
+<div className="item-grid">
+  {loading ? (
+    <div className="empty">
+      Loading equipment...
+    </div>
+  ) : equipmentError ? (
+    <div className="empty">
+      {equipmentError}
+    </div>
+  ) : filtered.length > 0 ? (
+    filtered.map((item) => (
+      <article className="item-card" key={item.id}>
+        <div className="item-image">
+          <span className="condition">
+            {item.item_condition}
+          </span>
+
+          <button
+            className={
+              saved.includes(item.id) ? "save active" : "save"
+            }
+            onClick={() =>
+              setSaved((current) =>
+                current.includes(item.id)
+                  ? current.filter((id) => id !== item.id)
+                  : [...current, item.id]
+              )
+            }
+            aria-label="Save item"
+          >
+            <Icon name="heart" size={18} />
+          </button>
+
+          <EquipmentArt type={`${item.title} ${item.category}`} />
+        </div>
+
+        <div className="item-body">
+          <span className="item-category">
+            {item.category}
+          </span>
+
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
+
+          <div className="verified">
   <Icon name="shield" size={15} />
-  <span>{item.status}</span>
+  <span>
+    {item.status || "Availability not updated"}
+  </span>
 </div>
-                      <button onClick={() => onSelectItem(item)}>
-  View details <Icon name="arrow" size={15} />
-</button>
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <div className="empty">No equipment matches your search.</div>
-              )}
-            </div>
+
+<div className="item-card-actions">
+  <button
+    type="button"
+    onClick={() => onSelectItem(item)}
+  >
+    View details
+    <Icon name="arrow" size={15} />
+  </button>
+
+  <button
+    type="button"
+    className="request-item"
+    disabled={
+      !String(item.status || "")
+        .toLowerCase()
+        .includes("available")
+    }
+    onClick={() => {
+      onSelectItem(item)
+      onView("request")
+    }}
+  >
+    Request item
+  </button>
+</div>
+        </div>
+      </article>
+    ))
+  ) : (
+    <div className="empty">
+      <Icon name="box" size={30} />
+      <h3>No equipment available</h3>
+      <p>
+        There are currently no equipment records matching your search.
+      </p>
+    </div>
+  )}
+</div>
+          </div>  
+
+        
+
+<aside className="activity-card">
+  <div className="panel-head">
+    <div>
+      <h3>My activity</h3>
+      <p>Recent requests and donations</p>
+    </div>
+  </div>
+
+  <div className="history-list">
+    {activityLoading ? (
+      <div className="activity-empty">
+        <p>Loading your activity...</p>
+      </div>
+    ) : activityError ? (
+      <div className="activity-empty">
+        <p>{activityError}</p>
+      </div>
+    ) : activities.length > 0 ? (
+      activities.map((activity) => (
+        <div className="activity-entry" key={`${activity.activity_type}-${activity.record_id}`}>
+          <div>
+            <b>{activity.equipment_title || "Medical equipment"}</b>
+            <p>
+              {activity.activity_type} · {activity.status}
+            </p>
+            <small>
+              {activity.activity_date
+                ? new Date(activity.activity_date).toLocaleDateString()
+                : "Date unavailable"}
+            </small>
           </div>
-          <aside className="activity-card">
-            <div className="tabs">
-              <button
-                className={tab === "active" ? "active" : ""}
-                onClick={() => setTab("active")}
-              >
-                Active delivery
-              </button>
-              <button
-                className={tab === "history" ? "active" : ""}
-                onClick={() => setTab("history")}
-              >
-                History
-              </button>
-            </div>
-            {tab === "active" ? (
-              <div className="delivery">
-                <div className="delivery-head">
-                  <span className="delivery-icon">
-                    <Icon name="truck" />
-                  </span>
-                  <div>
-                    <small>Order #MR-20718</small>
-                    <h3>Foldable Wheelchair</h3>
-                  </div>
-                  <span className="status">In transit</span>
-                </div>
-                <div className="progress-line">
-                  <i style={{ width: "67%" }} />
-                </div>
-                <div className="steps">
-                  {["Requested", "Verified", "Dispatched", "Delivered"].map(
-                    (s, i) => (
-                      <div className={i < 3 ? "done" : ""} key={s}>
-                        <span>
-                          {i < 3 ? <Icon name="check" size={12} /> : i + 1}
-                        </span>
-                        <b>{s}</b>
-                        <small>
-                          {i === 0
-                            ? "May 16"
-                            : i === 1
-                              ? "May 17"
-                              : i === 2
-                                ? "Today"
-                                : "Expected May 20"}
-                        </small>
-                      </div>
-                    ),
-                  )}
-                </div>
-                <div className="volunteer">
-                  <span>RS</span>
-                  <div>
-                    <small>Your delivery volunteer</small>
-                    <b>Delivery volunteer not assigned</b>
-                  </div>
-                  <button>Contact</button>
-                </div>
-                <button className="track">
-                  <Icon name="location" />
-                  Track live delivery
-                  <Icon name="chevron" size={16} />
-                </button>
-              </div>
-            ) : (
-              <div className="history-list">
-                <div>
-                  <span>
-                    <Icon name="check" />
-                  </span>
-                  <p>
-                    <b>Oxygen cylinder</b>
-                    <small>Delivered on Apr 12, 2025</small>
-                  </p>
-                  <b>★ 5.0</b>
-                </div>
-                <div>
-                  <span>
-                    <Icon name="heart" />
-                  </span>
-                  <p>
-                    <b>Walking frame</b>
-                    <small>Donated on Feb 28, 2025</small>
-                  </p>
-                  <b>★ 4.9</b>
-                </div>
-                <button>
-                  View all transactions <Icon name="arrow" size={16} />
-                </button>
-              </div>
-            )}
-          </aside>
+          <span className="activity-status">
+            {activity.status}
+          </span>
+        </div>
+      ))
+    ) : (
+      <div className="activity-empty">
+        <Icon name="clock" size={28} />
+        <h3>No activity yet</h3>
+        <p>
+          Your equipment requests and donations will appear here
+          when you submit them.
+        </p>
+      </div>
+    )}
+  </div>
+</aside>
+
         </section>
       </main>
       {selectedItem && (
@@ -1135,8 +1175,8 @@ function MobileNav({ onView }: { onView: (v: View) => void }) {
         <Icon name="plus" />
       </button>
       <button onClick={() => onView("request")}>
-        <Icon name="clock" />
-        <span>Activity</span>
+        <Icon name="user" />
+        <span>Requests</span>
       </button>
       <button>
         <Icon name="user" />
@@ -1159,6 +1199,7 @@ function MultiStepForm({
   onView: (v: View) => void
   onLogout: () => void
   selectedItem?: any
+  user: any
 }) {
   const [step, setStep] = useState(0)
   const [urgency, setUrgency] = useState("Standard")
@@ -1264,7 +1305,7 @@ function MultiStepForm({
 
     <div className="selected-equipment-content">
       <div className="selected-equipment-image">
-        <EquipmentArt type={selectedItem.category} />
+        <EquipmentArt type={`${selectedItem.title} ${selectedItem.category}`} />
       </div>
 
       <div className="selected-equipment-info">
@@ -1973,6 +2014,7 @@ export default function App() {
   return (
     <MultiStepForm
   type={view}
+  user={user}
   onView={setView}
   onLogout={() => setView("login")}
   selectedItem={selectedItem}
