@@ -743,12 +743,24 @@ function Header({
           </>
         )}
         {ngo && (
-          <>
-            <button>Requests</button>
-            <button>Inventory</button>
-            <button>Logistics</button>
-          </>
-        )}
+  <>
+    <button onClick={() => onView("ngo")}>
+      Requests
+    </button>
+
+    <button>
+      Inventory
+    </button>
+
+    <button>
+      Donations
+    </button>
+
+    <button>
+      Deliveries
+    </button>
+  </>
+)}
       </nav>
       <div className="header-actions">
         {showNotifications && (
