@@ -387,3 +387,51 @@ button:active { transform: scale(.98); }
   color: #6b7280;
   cursor: not-allowed;
 }
+
+
+.request-table .reject {
+  margin-left: 6px;
+  padding: 8px 12px;
+  border: 1px solid #e5b7b7;
+  border-radius: 8px;
+  background: #fff1f1;
+  color: #b42318;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.request-table .approve {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #e4f5ed;
+  color: #16734c;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.request-table .approve:hover {
+  background: #cceedd;
+}
+
+.request-table .reject:hover {
+  background: #ffe0e0;
+}
+
+/* Hub Inventory image fitting */
+.inventory-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.inventory-icon .equipment-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  padding: 5px;
+  box-sizing: border-box;
+}
