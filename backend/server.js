@@ -3,7 +3,6 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./database");
-const bcrypt = require("bcrypt");
 
 const { GoogleGenAI } = require("@google/genai");
 
@@ -145,101 +144,22 @@ app.get("/register", (req, res) => {
   res.send("Register API is Working");
 });
 // Register User
-app.post("/register", async (req, res) => {
+app.post("/register", (req, res) => {
 
- const { name, email, password, role, ngoName, ngoCode } = req.body;
+  const { name, email, password, role, ngoCode } = req.body;
 
- if (!name || !email || !password || !role) {
-  return res.status(400).json({
-   message: "All fields are required"
-  });
- }
-
- const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
- if (!emailRegex.test(email)) {
-  return res.status(400).json({
-   message: "Invalid email format"
-  });
- }
-
- if (password.length < 6) {
-  return res.status(400).json({
-   message: "Password must be at least 6 characters"
-  });
- }
-
- db.query(
-  "SELECT * FROM users WHERE email=?",
-  [email],
-  async (err, users) => {
-
-   if (err) {
-    return res.status(500).json({
-     message: "Database error"
-    });
-   }
-
-   if (users.length > 0) {
+  if (!name || !email || !password || !role) {
     return res.status(400).json({
-     message: "Email already exists"
+      message: "All fields are required"
     });
-   }
-
-   const saveUser = async () => {
-
-    const hashedPassword =
-      await bcrypt.hash(password, 10);
-
-    db.query(
-      "INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)",
-      [name, email, hashedPassword, role],
-      (err) => {
-
-       if (err) {
-        return res.status(500).json({
-         message: "Registration failed"
-        });
-       }
-
-       res.json({
-        message: "User Registered Successfully"
-       });
-      }
-    );
-   };
-
-   if (role === "ngo") {
-
-    db.query(
-      "SELECT * FROM ngo_codes WHERE ngo_name=? AND secret_code=?",
-      [ngoName, ngoCode],
-      async (err, ngoResult) => {
-
-       if (err) {
-        return res.status(500).json({
-         message: "Database error"
-        });
-       }
-
-       if (ngoResult.length === 0) {
-        return res.status(401).json({
-         message: "Invalid NGO name or secret code"
-        });
-       }
-
-       await saveUser();
-      }
-    );
-
-   } else {
-
-    await saveUser();
-
-   }
   }
- );
-});
+  if (role === "ngo") {
+
+  if (ngoCode !== "NGO2026") {
+
+    return res.status(401).json({
+      message: "Invalid NGO Secret Code"
+    });
 
   }
 
@@ -287,115 +207,253 @@ app.get("/users", (req, res) => {
 
 });
 
-app.post("/login", async (req, res) => {
+app.post("/login", (req, res) => {
+  const { email, password, role } = req.body;
 
- const { email, password } = req.body;
-
- if (!email || !password) {
-  return res.status(400).json({
-   message: "Email and password are required"
-  });
- }
-
- db.query(
-  "SELECT id,name,email,role FROM users WHERE email=?",
-  [email],
-  async (err, results) => {
-
-   if (err) {
-    return res.status(500).json({
-     message: "Database error"
+  if (!email || !password || !role) {
+    return res.status(400).json({
+      message: "Email, password and account type are required"
     });
-   }
-
-   if (results.length === 0) {
-    return res.status(401).json({
-     message: "Invalid email or password"
-    });
-   }
-
-   const user = results[0];
-
-   const validPassword =
-     await bcrypt.compare(
-       password,
-       user.password
-     );
-
-   if (!validPassword) {
-    return res.status(401).json({
-     message: "Invalid email or password"
-    });
-   }
-
-   res.json({
-    message: "Login successful",
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role
-    }
-   });
-
   }
- );
+
+  if (!["ngo", "community"].includes(role)) {
+    return res.status(400).json({
+      message: "Invalid account type"
+    });
+  }
+
+  const sql =
+    "SELECT id, name, email, role FROM users WHERE email = ? AND password = ? AND role = ? LIMIT 1";
+
+  db.query(sql, [email.trim().toLowerCase(), password, role], (err, results) => {
+    if (err) {
+      console.log("LOGIN ERROR:", err);
+      return res.status(500).json({
+        message: "Database Error"
+      });
+    }
+
+    if (!results || results.length === 0) {
+      return res.status(401).json({
+        message: role === "ngo"
+          ? "Invalid NGO email or password"
+          : "Invalid community email or password"
+      });
+    }
+
+    res.json({
+      message: "Login Successful",
+      user: results[0]
+    });
+  });
 });
 
 //Donation Route
+// Submit a donation
 app.post("/donation", (req, res) => {
-
   const {
     donor_name,
     donor_email,
-    equipment_id
+    title,
+    category,
+    item_condition,
+    description
   } = req.body;
 
-  const sql =
-  "INSERT INTO donations(donor_name, donor_email, equipment_id) VALUES(?,?,?)";
+  if (!donor_name || !donor_email || !title || !category || !item_condition) {
+    return res.status(400).json({
+      message: "Please provide all required donation details"
+    });
+  }
+
+  // First save the donated equipment as pending verification
+  const equipmentSql = `
+    INSERT INTO equipment
+    (title, category, item_condition, description, status)
+    VALUES (?, ?, ?, ?, 'Pending verification')
+  `;
 
   db.query(
-    sql,
-    [donor_name, donor_email, equipment_id],
-    (err, result) => {
-
+    equipmentSql,
+    [title, category, item_condition, description || ""],
+    (err, equipmentResult) => {
       if (err) {
-
-        console.log(err);
-
+        console.error("DONATED EQUIPMENT ERROR:", err);
         return res.status(500).json({
-          message: "Donation Failed"
+          message: "Could not save donated equipment"
         });
-
       }
 
-      res.json({
-        message: "Donation Added Successfully"
-      });
+      const equipmentId = equipmentResult.insertId;
 
+      // Link the donation to the equipment record
+      const donationSql = `
+        INSERT INTO donations
+        (donor_name, donor_email, equipment_id, status)
+        VALUES (?, ?, ?, 'Pending')
+      `;
+
+      db.query(
+        donationSql,
+        [donor_name, donor_email, equipmentId],
+        (donationErr, donationResult) => {
+          if (donationErr) {
+            console.error("DONATION ERROR:", donationErr);
+            return res.status(500).json({
+              message: "Equipment saved, but donation record could not be created"
+            });
+          }
+
+          res.status(201).json({
+            message: "Donation submitted successfully",
+            donationId: donationResult.insertId
+          });
+        }
+      );
     }
   );
-
 });
+
+// Get all donations
 app.get("/donations", (req, res) => {
+  const sql = `
+    SELECT d.*, e.title, e.category, e.item_condition
+    FROM donations d
+    LEFT JOIN equipment e ON d.equipment_id = e.id
+    ORDER BY d.donation_date DESC
+  `;
+
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error("DONATIONS FETCH ERROR:", err);
+      return res.status(500).json({
+        message: "Unable to fetch donations"
+      });
+    }
+
+    res.json(results);
+  });
+});
+
+// Get donations for the NGO dashboard
+app.get("/ngo/donations", (req, res) => {
+  const sql = `
+    SELECT
+      d.id,
+      d.donor_name,
+      d.donor_email,
+      d.equipment_id,
+      d.donation_date,
+      d.status,
+      e.title,
+      e.category,
+      e.item_condition,
+      e.description
+    FROM donations d
+    LEFT JOIN equipment e ON d.equipment_id = e.id
+    ORDER BY d.donation_date DESC
+  `;
+
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error("NGO DONATIONS ERROR:", err);
+      return res.status(500).json({
+        message: "Unable to fetch NGO donations"
+      });
+    }
+
+    res.json(results);
+  });
+});
+
+// Approve a donation
+app.put("/donations/:id/approve", (req, res) => {
+  const donationId = req.params.id;
 
   db.query(
-    "SELECT * FROM donations",
-    (err, results) => {
-
+    "SELECT equipment_id FROM donations WHERE id = ?",
+    [donationId],
+    (err, rows) => {
       if (err) {
-
-        return res.status(500).json({
-          message: "Error fetching donations"
-        });
-
+        return res.status(500).json({ message: "Database error" });
       }
 
-      res.json(results);
+      if (!rows.length) {
+        return res.status(404).json({ message: "Donation not found" });
+      }
 
+      const equipmentId = rows[0].equipment_id;
+
+      db.query(
+        "UPDATE donations SET status = 'Approved' WHERE id = ?",
+        [donationId],
+        (updateErr) => {
+          if (updateErr) {
+            return res.status(500).json({ message: "Could not approve donation" });
+          }
+
+          db.query(
+            "UPDATE equipment SET status = 'Available' WHERE id = ?",
+            [equipmentId],
+            (equipmentErr) => {
+              if (equipmentErr) {
+                return res.status(500).json({
+                  message: "Donation approved, but equipment status could not be updated"
+                });
+              }
+
+              res.json({ message: "Donation approved successfully" });
+            }
+          );
+        }
+      );
     }
   );
+});
 
+// Reject a donation
+app.put("/donations/:id/reject", (req, res) => {
+  const donationId = req.params.id;
+
+  db.query(
+    "SELECT equipment_id FROM donations WHERE id = ?",
+    [donationId],
+    (err, rows) => {
+      if (err) {
+        return res.status(500).json({ message: "Database error" });
+      }
+
+      if (!rows.length) {
+        return res.status(404).json({ message: "Donation not found" });
+      }
+
+      const equipmentId = rows[0].equipment_id;
+
+      db.query(
+        "UPDATE donations SET status = 'Rejected' WHERE id = ?",
+        [donationId],
+        (updateErr) => {
+          if (updateErr) {
+            return res.status(500).json({ message: "Could not reject donation" });
+          }
+
+          db.query(
+            "UPDATE equipment SET status = 'Rejected' WHERE id = ?",
+            [equipmentId],
+            (equipmentErr) => {
+              if (equipmentErr) {
+                return res.status(500).json({
+                  message: "Donation rejected, but equipment status could not be updated"
+                });
+              }
+
+              res.json({ message: "Donation rejected successfully" });
+            }
+          );
+        }
+      );
+    }
+  );
 });
 // Request Approval Route
 
@@ -468,25 +526,7 @@ app.put("/approve/:id", (req, res) => {
   });
 });
 
-app.get("/approve/:id", (req, res) => {
 
-  const requestId = req.params.id;
-
-  db.query(
-    "UPDATE requests SET status='Approved' WHERE id=?",
-    [requestId],
-    (err, result) => {
-
-      if (err) {
-        return res.send(err);
-      }
-
-      res.send("Request Approved Successfully");
-
-    }
-  );
-
-});
 //Reject Request Route
 
 app.put("/reject/:id", (req, res) => {
@@ -612,7 +652,7 @@ app.get("/my-activity", (req, res) => {
       'Donation' AS activity_type,
       d.id AS record_id,
       e.title AS equipment_title,
-      'Submitted' AS status,
+      d.status,
       d.donation_date AS activity_date
     FROM donations d
     LEFT JOIN equipment e ON d.equipment_id = e.id
@@ -658,7 +698,34 @@ app.post("/requests", (req, res) => {
     }
   );
 });
+// Get all requests for NGO Dashboard
+app.get("/ngo/requests", (req, res) => {
+  const sql = `
+    SELECT
+      r.id,
+      r.requester_name,
+      r.requester_email,
+      r.request_date,
+      r.status,
+      e.title AS equipment_title,
+      e.category,
+      e.status AS equipment_status
+    FROM requests r
+    LEFT JOIN equipment e ON r.equipment_id = e.id
+    ORDER BY r.request_date DESC
+  `;
 
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error("NGO requests error:", err);
+      return res.status(500).json({
+        message: "Unable to fetch NGO requests"
+      });
+    }
+
+    res.json(results);
+  });
+});
 // ===============================
 // NOTIFICATION ROUTES
 // ===============================
