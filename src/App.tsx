@@ -411,9 +411,11 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        email,
-        password,
-      }),
+  email,
+  password,
+  role: isNgo ? "ngo" : "community",
+  ngoCode: isNgo ? ngoCode : "",
+}),
     })
 
     const data = await response.json()
@@ -423,7 +425,10 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
       return
     }
 
-    onLogin(data.user)
+    console.log("LOGIN RESPONSE:", data);
+console.log("LOGIN USER ROLE:", data.user?.role);
+
+onLogin(data.user);
   } catch (error) {
     setError("Cannot connect to the server. Check whether your backend is running.")
   } finally {
@@ -553,8 +558,7 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
                 </button>
               </div>
             </label>
-            
-{isNgo && (
+            {isNgo && (
   <label>
     7-Character Secret Authorization Code
     <div className="code-input">
@@ -564,16 +568,18 @@ function Login({ onLogin }: { onLogin: (user: any) => void }) {
         maxLength={7}
         minLength={7}
         pattern="[A-Za-z0-9]{7}"
-        placeholder="......."
+        placeholder="-------"
         value={ngoCode}
         onChange={(e) => setNgoCode(e.target.value)}
       />
     </div>
+
     <small>
       <Icon name="shield" size={13} /> Authorized NGO staff only
     </small>
   </label>
 )}
+
 
             {error && <p className="error-message">{error}</p>}
             <div className="form-meta">
@@ -743,24 +749,12 @@ function Header({
           </>
         )}
         {ngo && (
-  <>
-    <button onClick={() => onView("ngo")}>
-      Requests
-    </button>
-
-    <button>
-      Inventory
-    </button>
-
-    <button>
-      Donations
-    </button>
-
-    <button>
-      Deliveries
-    </button>
-  </>
-)}
+          <>
+            <button>Requests</button>
+            <button>Inventory</button>
+            <button>Logistics</button>
+          </>
+        )}
       </nav>
       <div className="header-actions">
         {showNotifications && (
@@ -782,14 +776,12 @@ function Header({
         </button>
         <button className="profile" onClick={() => setOpen(!open)}>
           <span>
-  {ngo
-    ? "HN"
-    : user?.name
-        ?.split(" ")
-        .map((part: string) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase() || "U"}
+  {user?.name
+    ?.split(" ")
+    .map((part: string) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "U"}
 </span>
 
 <b>{ngo ? "Hope Network" : user?.name || "User"}</b>
@@ -974,11 +966,20 @@ useEffect(() => {
           <div className="filters">
             <span>Popular:</span>
             {[
-              "All equipment",
-              "Wheelchairs",
-              "Oxygen Concentrators",
-              "Beds",
-            ].map((f) => (
+  "All equipment",
+  "Wheelchairs",
+  "Oxygen Concentrators",
+  "Hospital Beds",
+  "Walking Aids",
+  "Crutches",
+  "Nebulizers",
+  "Blood Pressure Monitors",
+  "Pulse Oximeters",
+  "Suction Machines",
+  "Commode Chairs",
+  "Patient Monitors",
+  "IV Stands",
+].map((f) => (
               <button
                 className={filter === f ? "active" : ""}
                 onClick={() => setFilter(f)}
@@ -1247,10 +1248,15 @@ function MultiStepForm({
   const [step, setStep] = useState(0)
   const [urgency, setUrgency] = useState("Standard")
   const [address, setAddress] = useState("")
+  const [donationTitle, setDonationTitle] = useState("")
+const [donationCategory, setDonationCategory] = useState("")
+const [donationCondition, setDonationCondition] = useState("Gently Used")
+const [donationDescription, setDonationDescription] = useState("")
   const [complete, setComplete] = useState(false)
   const [files, setFiles] = useState(0)
   const steps = type === "donate" ? donorSteps : requestSteps
-  const next = async (e: FormEvent) => {
+
+const next = async (e: FormEvent) => {
   e.preventDefault()
 
   if (step < 3) {
@@ -1258,6 +1264,7 @@ function MultiStepForm({
     return
   }
 
+  // HANDLE EQUIPMENT REQUEST
   if (type === "request") {
     if (!selectedItem?.id || !user?.name || !user?.email) {
       alert("Missing equipment or user details. Please login again.")
@@ -1285,7 +1292,6 @@ function MultiStepForm({
 
       alert("Your equipment request was submitted successfully!")
       setComplete(true)
-
     } catch (error) {
       console.error("Request error:", error)
       alert("Unable to submit your request. Please try again.")
@@ -1294,8 +1300,51 @@ function MultiStepForm({
     return
   }
 
-  setComplete(true)
+  // HANDLE DONATION
+  if (type === "donate") {
+    if (!user?.name || !user?.email) {
+      alert("Please login again before submitting a donation.")
+      return
+    }
+
+    if (!donationTitle || !donationCategory) {
+      alert("Please enter the equipment name and category.")
+      return
+    }
+
+    try {
+      const response = await fetch("http://localhost:5000/donation", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          donor_name: user.name,
+          donor_email: user.email,
+          title: donationTitle,
+          category: donationCategory,
+          item_condition: donationCondition,
+          description: donationDescription,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || "Donation submission failed")
+      }
+
+      alert("Donation submitted successfully! It is awaiting NGO review.")
+      setComplete(true)
+    } catch (error) {
+      console.error("Donation error:", error)
+      alert("Unable to submit donation. Please try again.")
+    }
+
+    return
+  }
 }
+
   if (complete)
     return (
       <div className="app-shell">
@@ -1392,7 +1441,15 @@ function MultiStepForm({
   setFiles,
   setStep,
   address,
-  setAddress
+  setAddress,
+  donationTitle,
+  setDonationTitle,
+  donationCategory,
+  setDonationCategory,
+  donationCondition,
+  setDonationCondition,
+  donationDescription,
+  setDonationDescription
 )}
             </div>
             <div className="form-buttons">
@@ -1503,39 +1560,70 @@ function renderFormStep(
   setFiles: (n: number) => void,
   setStep: (step: number) => void,
   address: string,
-  setAddress: (value: string) => void,
+setAddress: (value: string) => void,
+donationTitle: string,
+setDonationTitle: (value: string) => void,
+donationCategory: string,
+setDonationCategory: (value: string) => void,
+donationCondition: string,
+setDonationCondition: (value: string) => void,
+donationDescription: string,
+setDonationDescription: (value: string) => void,
 ) {
   if (type === "donate" && step === 0)
     return (
       <div className="fields">
         <label>
-          Equipment category
-          <select required defaultValue="">
-            <option value="" disabled>
-              Select a category
-            </option>
-            <option>Wheelchair</option>
-            <option>Oxygen concentrator</option>
-            <option>Medical bed</option>
-            <option>Walking aid</option>
-          </select>
-        </label>
+  Equipment category
+  <select
+    required
+    value={donationCategory}
+    onChange={(e) => setDonationCategory(e.target.value)}
+  >
+    <option value="" disabled>Select a category</option>
+    <option>Wheelchair</option><option>Wheelchairs</option>
+<option>Oxygen Concentrators</option>
+<option>Hospital Beds</option>
+<option>Walking Aids</option>
+<option>Crutches</option>
+<option>Nebulizers</option>
+<option>Blood Pressure Monitors</option>
+<option>Pulse Oximeters</option>
+<option>Suction Machines</option>
+<option>Commode Chairs</option>
+<option>Patient Monitors</option>
+<option>IV Stands</option>
+  </select>
+</label>
         <label>
-          Equipment name
-          <input required placeholder="e.g. Lightweight foldable wheelchair" />
-        </label>
+  Equipment name
+  <input
+    required
+    placeholder="e.g. Lightweight foldable wheelchair"
+    value={donationTitle}
+    onChange={(e) => setDonationTitle(e.target.value)}
+  />
+</label>
         <div className="two-col">
           <label>
             Brand (optional)
-            <input placeholder="Brand name" />
+            <input
+              placeholder="Brand name"
+              value={donationCategory}
+              onChange={(e) => setDonationCategory(e.target.value)}
+            />
           </label>
           <label>
             Condition
-            <select>
-              <option>Like New</option>
-              <option>Gently Used</option>
-              <option>Needs minor repair</option>
-            </select>
+            <select
+  required
+  value={donationCondition}
+  onChange={(e) => setDonationCondition(e.target.value)}
+>
+  <option value="Like New">Like New</option>
+  <option value="Gently Used">Gently Used</option>
+  <option value="Needs minor repair">Needs minor repair</option>
+</select>
           </label>
         </div>
         <label>
@@ -1578,7 +1666,11 @@ function renderFormStep(
         ))}
         <label className="notes">
           Anything our safety team should know?
-          <textarea placeholder="Add optional notes about maintenance, age, or repairs..." />
+          <textarea
+  placeholder="Add optional notes about maintenance, age, or repairs..."
+  value={donationDescription}
+  onChange={(e) => setDonationDescription(e.target.value)}
+/>
         </label>
       </div>
     )
@@ -1593,10 +1685,18 @@ function renderFormStep(
             <option value="" disabled>
               Select equipment
             </option>
-            <option>Wheelchair</option>
-            <option>Oxygen concentrator</option>
-            <option>Medical bed</option>
-            <option>Walking aid</option>
+              <option>Wheelchairs</option>
+<option>Oxygen Concentrators</option>
+<option>Hospital Beds</option>
+<option>Walking Aids</option>
+<option>Crutches</option>
+<option>Nebulizers</option>
+<option>Blood Pressure Monitors</option>
+<option>Pulse Oximeters</option>
+<option>Suction Machines</option>
+<option>Commode Chairs</option>
+<option>Patient Monitors</option>
+<option>IV Stands</option>
           </select>
         </label>
         <label>
@@ -1781,81 +1881,398 @@ function AddressFields({
 }
 
 function NgoDashboard({
+  user,
   onView,
   onLogout,
 }: {
+  user: any
   onView: (v: View) => void
   onLogout: () => void
 }) {
   const [requestFilter, setRequestFilter] = useState("All")
-  const [requests, setRequests] = useState([
-    {
-      id: "#MR-2084",
-      name: "Meera Joshi",
-      item: "Oxygen concentrator",
-      urgency: "Urgent",
-      area: "South Delhi",
-      age: "18 min",
-    },
-    {
-      id: "#MR-2081",
-      name: "Rohan Das",
-      item: "Foldable wheelchair",
-      urgency: "Standard",
-      area: "Noida",
-      age: "42 min",
-    },
-    {
-      id: "#MR-2079",
-      name: "Sana Khan",
-      item: "Adjustable medical bed",
-      urgency: "Urgent",
-      area: "Gurugram",
-      age: "1 hr",
-    },
-  ])
-  const approve = (id: string) =>
-    setRequests((r) => r.filter((x) => x.id !== id))
+const [requests, setRequests] = useState<any[]>([])
+const [requestLoading, setRequestLoading] = useState(true)
+const [requestError, setRequestError] = useState("")
+const [donations, setDonations] = useState<any[]>([])
+const [donationFilter, setDonationFilter] = useState("All")
+const [donationLoading, setDonationLoading] = useState(true)
+const [donationError, setDonationError] = useState("")
+const [inventory, setInventory] = useState<any[]>([])
+const [showAddInventory, setShowAddInventory] = useState(false)
+const [newItem, setNewItem] = useState({
+  title: "",
+  category: "",
+  item_condition: "Good",
+  description: "",
+  status: "Available",
+})
+const [savingInventory, setSavingInventory] = useState(false)
+const [inventoryLoading, setInventoryLoading] = useState(true)
+
+const addInventory = async () => {
+  if (!newItem.title.trim() || !newItem.category.trim()) {
+    alert("Please enter equipment name and category")
+    return
+  }
+
+  try {
+    setSavingInventory(true)
+
+    const response = await fetch("http://localhost:5000/equipment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(newItem),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || data.error || "Failed to add equipment")
+    }
+
+    alert("Equipment added successfully!")
+
+    setNewItem({
+      title: "",
+      category: "",
+      item_condition: "Good",
+      description: "",
+      status: "Available",
+    })
+
+    setShowAddInventory(false)
+
+    const updated = await fetch("http://localhost:5000/equipment")
+    setInventory(await updated.json())
+  } catch (error) {
+    alert(error instanceof Error ? error.message : "Something went wrong")
+  } finally {
+    setSavingInventory(false)
+  }
+}
+
+// Load NGO requests
+useEffect(() => {
+  const loadNgoRequests = async () => {
+    try {
+      setRequestLoading(true)
+      setRequestError("")
+
+      const response = await fetch("http://localhost:5000/ngo/requests")
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load requests")
+      }
+
+      setRequests(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error("NGO requests error:", error)
+      setRequestError("Unable to load requests.")
+    } finally {
+      setRequestLoading(false)
+    }
+  }
+
+  loadNgoRequests()
+}, [])
+
+// Load inventory
+useEffect(() => {
+  const loadInventory = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/equipment")
+
+      if (!response.ok) {
+        throw new Error("Failed to load inventory")
+      }
+
+      const data = await response.json()
+      setInventory(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error("Inventory loading error:", error)
+    } finally {
+      setInventoryLoading(false)
+    }
+  }
+
+  loadInventory()
+}, [])
+
+// Load NGO donations
+useEffect(() => {
+  const loadNgoDonations = async () => {
+    try {
+      setDonationLoading(true)
+      setDonationError("")
+
+      const response = await fetch("http://localhost:5000/ngo/donations")
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load donations")
+      }
+
+      setDonations(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error("NGO donations error:", error)
+      setDonationError("Unable to load donations.")
+    } finally {
+      setDonationLoading(false)
+    }
+  }
+
+  loadNgoDonations()
+}, [])
+const updateDonationStatus = async (
+  id: number,
+  action: "approve" | "reject"
+) => {
+  try {
+    const response = await fetch(
+      `http://localhost:5000/donations/${id}/${action}`,
+      { method: "PUT" }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || `Unable to ${action} donation`)
+    }
+
+    setDonations((current) =>
+      current.map((donation) =>
+        donation.id === id
+          ? {
+              ...donation,
+              status: action === "approve" ? "Approved" : "Rejected",
+            }
+          : donation
+      )
+    )
+
+    alert(`Donation ${action}d successfully!`)
+  } catch (error: any) {
+    alert(error.message || "Could not connect to the server")
+  }
+}
+const updateRequestStatus = async (
+  id: number,
+  action: "approve" | "reject"
+) => {
+  try {
+    const response = await fetch(
+      `http://localhost:5000/${action}/${id}`,
+      { method: "PUT" }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || `Unable to ${action} request`)
+    }
+
+    setRequests((current) =>
+      current.map((request) =>
+        request.id === id
+          ? {
+              ...request,
+              status: action === "approve" ? "Approved" : "Rejected",
+            }
+          : request
+      )
+    )
+
+    alert(`Request ${action === "approve" ? "approved" : "rejected"} successfully!`)
+  } catch (error: any) {
+    console.error(`${action} error:`, error)
+    alert(error.message || "Could not connect to the server")
+  }
+}
+
+const approve = (id: number) => updateRequestStatus(id, "approve")
+const reject = (id: number) => updateRequestStatus(id, "reject")
+
+const pendingCount = requests.filter(
+  (r) => r.status?.toLowerCase() === "pending"
+).length
+
+const approvedCount = requests.filter(
+  (r) => r.status?.toLowerCase() === "approved"
+).length
+
+const rejectedCount = requests.filter(
+  (r) => r.status?.toLowerCase() === "rejected"
+).length
+
   const visible =
     requestFilter === "All"
       ? requests
-      : requests.filter((r) => r.urgency === requestFilter)
+      : requests.filter((r) => r.status === requestFilter)
+
+  const visibleDonations =
+    donationFilter === "All"
+      ? donations
+      : donations.filter(
+          (d) =>
+            String(d.status || "Pending").toLowerCase() ===
+            donationFilter.toLowerCase()
+        )
   return (
     <div className="app-shell ngo-shell">
-      <Header ngo onView={onView} onLogout={onLogout} />
+      <Header ngo user={user} onView={onView} onLogout={onLogout} />
       <main>
         <section className="ngo-welcome">
+
+{showAddInventory && (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,0.55)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 1000,
+      padding: "20px",
+    }}
+  >
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        addInventory()
+      }}
+      style={{
+        background: "white",
+        padding: "28px",
+        borderRadius: "14px",
+        width: "100%",
+        maxWidth: "450px",
+        display: "grid",
+        gap: "14px",
+        color: "#222",
+      }}
+    >
+      <h2>Add New Equipment</h2>
+
+      <input
+        placeholder="Equipment name"
+        value={newItem.title}
+        onChange={(e) =>
+          setNewItem({ ...newItem, title: e.target.value })
+        }
+        required
+      />
+
+      <input
+        placeholder="Category"
+        value={newItem.category}
+        onChange={(e) =>
+          setNewItem({ ...newItem, category: e.target.value })
+        }
+        required
+      />
+
+      <label>Condition</label>
+      <select
+        value={newItem.item_condition}
+        onChange={(e) =>
+          setNewItem({ ...newItem, item_condition: e.target.value })
+        }
+      >
+        <option value="Good">Good</option>
+        <option value="New">New</option>
+        <option value="Fair">Fair</option>
+        <option value="Needs Repair">Needs Repair</option>
+      </select>
+
+      <textarea
+        placeholder="Equipment description"
+        value={newItem.description}
+        onChange={(e) =>
+          setNewItem({ ...newItem, description: e.target.value })
+        }
+      />
+
+      <label>Availability</label>
+      <select
+        value={newItem.status}
+        onChange={(e) =>
+          setNewItem({ ...newItem, status: e.target.value })
+        }
+      >
+        <option value="Available">Available</option>
+        <option value="Unavailable">Unavailable</option>
+      </select>
+
+      <button type="submit" className="primary" disabled={savingInventory}>
+        {savingInventory ? "Saving..." : "Add Equipment"}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setShowAddInventory(false)}
+      >
+        Cancel
+      </button>
+    </form>
+  </div>
+)}
+
           <div>
             <span className="eyebrow">NGO Operations Portal</span>
-            <h1>Good morning, Hope Network</h1>
+            <h1>Good morning, {user?.name || "NGO Team"}</h1>
             <p>
               Here’s what needs your team’s attention across the region today.
             </p>
           </div>
-          <button className="primary">
-            <Icon name="plus" /> Add inventory
-          </button>
+          <button
+  className="primary"
+  onClick={() => setShowAddInventory(true)}
+>
+  <Icon name="plus" /> Add inventory
+</button>
         </section>
+        
         <section className="stats-grid">
-          {[
-            ["Incoming requests", "24", "+8 today", "heart"],
-            ["Awaiting dispatch", "18", "6 ready now", "box"],
-            ["Active deliveries", "12", "On schedule", "truck"],
-            ["People supported", "1,284", "+14 this week", "users"],
-          ].map((s, i) => (
-            <article key={s[0]}>
-              <span className={`stat-icon c${i}`}>
-                <Icon name={s[3] as IconName} />
-              </span>
-              <div>
-                <small>{s[0]}</small>
-                <strong>{s[1]}</strong>
-                <em>{s[2]}</em>
-              </div>
-              {i === 0 && <i className="alert-dot" />}
-            </article>
-          ))}
-        </section>
+  <article>
+    <span className="stat-icon c0"><Icon name="heart" /></span>
+    <div>
+      <small>Incoming requests</small>
+      <strong>{requests.length}</strong>
+      <em>{pendingCount} awaiting review</em>
+    </div>
+  </article>
+
+  <article>
+    <span className="stat-icon c1"><Icon name="check" /></span>
+    <div>
+      <small>Approved requests</small>
+      <strong>{approvedCount}</strong>
+      <em>Approved by your team</em>
+    </div>
+  </article>
+
+  <article>
+    <span className="stat-icon c2"><Icon name="close" /></span>
+    <div>
+      <small>Rejected requests</small>
+      <strong>{rejectedCount}</strong>
+      <em>Reviewed requests</em>
+    </div>
+  </article>
+
+  <article>
+    <span className="stat-icon c3"><Icon name="clock" /></span>
+    <div>
+      <small>Pending review</small>
+      <strong>{pendingCount}</strong>
+      <em>Needs your attention</em>
+    </div>
+  </article>
+</section>
         <section className="ngo-grid">
           <div className="requests-panel panel">
             <div className="panel-head">
@@ -1863,12 +2280,12 @@ function NgoDashboard({
                 <h2>Incoming requests</h2>
                 <p>Review and match people with available equipment</p>
               </div>
-              <button>
-                View queue <Icon name="arrow" size={16} />
-              </button>
+                <button onClick={() => setRequestFilter("Pending")}>
+  View queue <Icon name="arrow" size={16} />
+</button>
             </div>
             <div className="request-filters">
-              {["All", "Urgent", "Standard"].map((f) => (
+              {["All", "Pending", "Approved", "Rejected"].map((f) => (
                 <button
                   className={requestFilter === f ? "active" : ""}
                   onClick={() => setRequestFilter(f)}
@@ -1880,45 +2297,69 @@ function NgoDashboard({
               ))}
             </div>
             <div className="request-table">
-              <div className="table-row table-head">
-                <span>Recipient</span>
-                <span>Equipment needed</span>
-                <span>Location</span>
-                <span>Priority</span>
-                <span>Action</span>
-              </div>
-              {visible.map((r) => (
+                <div className="table-row table-head">
+  <span>Recipient</span>
+  <span>Equipment needed</span>
+  <span>Priority</span>
+  <span>Action</span>
+</div>
+              {requestLoading && (
+  <div className="empty">Loading incoming requests...</div>
+)}
+
+{requestError && (
+  <div className="empty">{requestError}</div>
+)}
+              {!requestLoading && !requestError && visible.map((r) => (
                 <div className="table-row" key={r.id}>
                   <span data-label="Recipient">
                     <i>
-                      {r.name
-                        .split(" ")
-                        .map((x) => x[0])
-                        .join("")}
-                    </i>
-                    <b>
-                      {r.name}
+  {String(r.requester_name || "User")
+  .split(" ")
+  .map((x: string) => x[0])
+  .join("")
+  .toUpperCase()}
+</i>
+<b>
+                      {r.requester_name}
                       <small>
-                        {r.id} · {r.age} ago
-                      </small>
+  {r.request_date
+    ? new Date(r.request_date).toLocaleDateString()
+    : `Request #${r.id}`}
+</small>
                     </b>
                   </span>
                   <span data-label="Equipment">
-                    <b>{r.item}</b>
-                  </span>
-                  <span data-label="Location">
-                    <Icon name="location" size={14} />
-                    {r.area}
+                    <b>{r.equipment_title || "Equipment Unavailable"}</b>
                   </span>
                   <span data-label="Priority">
-                    <em className={r.urgency.toLowerCase()}>{r.urgency}</em>
+                    <em className={r.status.toLowerCase()}>{r.status}</em>
                   </span>
-                  <span>
-                    <button className="approve" onClick={() => approve(r.id)}>
-                      Review
-                    </button>
-                    <button className="row-more">•••</button>
-                  </span>
+                  
+<span data-label="Action">
+  {r.status?.toLowerCase() === "pending" ? (
+    <>
+      <button
+        className="approve"
+        onClick={() => approve(r.id)}
+      >
+        ✓ Approve
+      </button>
+
+      <button
+        className="reject"
+        onClick={() => reject(r.id)}
+      >
+        ✕ Reject
+      </button>
+    </>
+  ) : (
+    <em className={String(r.status || "pending").toLowerCase()}>
+  {r.status || "Pending"}
+</em>
+  )}
+</span>
+
                 </div>
               ))}
               {!visible.length && (
@@ -1926,68 +2367,103 @@ function NgoDashboard({
               )}
             </div>
           </div>
-          <div className="map-panel panel">
-            <div className="panel-head">
-              <div>
-                <h2>Delivery & logistics</h2>
-                <p>Live volunteer routes</p>
-              </div>
-              <span className="live">
-                <i /> Live
-              </span>
-            </div>
-            <div className="map">
-              <svg viewBox="0 0 540 330" preserveAspectRatio="none">
-                <path
-                  d="M0 62C89 32 146 87 237 53s167-7 303-31M0 187c110-42 187 16 274-27s182 4 266-31M46 330c4-63 54-97 105-128 57-36 62-89 73-202M343 330c-10-72 15-102 57-147 48-51 40-111 49-183"
-                  stroke="#c6dce2"
-                  strokeWidth="5"
-                  fill="none"
-                />
-                <path
-                  d="M110 255c67-6 87-68 155-65 62 3 67-70 135-91"
-                  fill="none"
-                  stroke="#319a7d"
-                  strokeWidth="5"
-                  strokeDasharray="9 8"
-                />
-              </svg>
-              <span className="map-pin pickup p1">
-                <Icon name="box" size={17} />
-              </span>
-              <span className="map-pin drop p2">
-                <Icon name="location" size={17} />
-              </span>
-              <span className="map-pin pickup p3">
-                <Icon name="box" size={17} />
-              </span>
-              <span className="map-pin volunteer p4">
-                <Icon name="truck" size={17} />
-              </span>
-              <div className="map-card">
-                <span>RS</span>
-                <div>
-                  <b>Riya Sharma</b>
-                  <small>2 deliveries · ETA 18 min</small>
-                </div>
-                <Icon name="chevron" size={15} />
-              </div>
-              <div className="map-legend">
-                <span>
-                  <i className="green" />
-                  Pickup
-                </span>
-                <span>
-                  <i className="blue" />
-                  Drop-off
-                </span>
-                <span>
-                  <i className="yellow" />
-                  Volunteer
-                </span>
-              </div>
-            </div>
-          </div>
+              <div className="requests-panel panel">
+  <div className="panel-head">
+    <div>
+      <h2>Incoming Donations</h2>
+      <p>Review equipment offered by community donors</p>
+    </div>
+    <button onClick={() => setDonationFilter("Pending")}>
+      View pending
+      <Icon name="arrow" size={16} />
+    </button>
+  </div>
+
+  <div className="request-filters">
+    {["All", "Pending", "Approved", "Rejected"].map((f) => (
+      <button
+        key={f}
+        className={donationFilter === f ? "active" : ""}
+        onClick={() => setDonationFilter(f)}
+      >
+        {f}
+      </button>
+    ))}
+  </div>
+
+  <div className="request-table">
+    <div className="table-row table-head">
+      <span>Donor</span>
+      <span>Equipment</span>
+      <span>Status</span>
+      <span>Action</span>
+    </div>
+
+    {donationLoading && (
+      <div className="empty">Loading incoming donations...</div>
+    )}
+
+    {donationError && (
+      <div className="empty">{donationError}</div>
+    )}
+
+    {!donationLoading &&
+      !donationError &&
+      visibleDonations.map((d) => (
+        <div className="table-row" key={d.id}>
+          <span data-label="Donor">
+            <b>
+              {d.donor_name || "Donor"}
+              <small>{d.donor_email || "No email"}</small>
+            </b>
+          </span>
+
+          <span data-label="Equipment">
+            <b>{d.equipment_title || d.title || "Equipment"}</b>
+            <small>
+              {d.category || "Category unavailable"}
+              {" · "}
+              {d.item_condition || "Condition unavailable"}
+            </small>
+          </span>
+
+          <span data-label="Status">
+            <em className={String(d.status || "Pending").toLowerCase()}>
+              {d.status || "Pending"}
+            </em>
+          </span>
+
+          <span data-label="Action">
+            {String(d.status || "Pending").toLowerCase() === "pending" ? (
+              <>
+                <button
+                  className="approve"
+                  onClick={() => updateDonationStatus(d.id, "approve")}
+                >
+                  ✓ Approve
+                </button>
+
+                <button
+                  className="reject"
+                  onClick={() => updateDonationStatus(d.id, "reject")}
+                >
+                  ✕ Reject
+                </button>
+              </>
+            ) : (
+              <b>{d.status}</b>
+            )}
+          </span>
+        </div>
+      ))}
+
+    {!donationLoading &&
+      !donationError &&
+      visibleDonations.length === 0 && (
+        <div className="empty">No donations in this queue.</div>
+      )}
+  </div>
+</div>
           <div className="inventory-panel panel">
             <div className="panel-head">
               <div>
@@ -1999,46 +2475,94 @@ function NgoDashboard({
               </button>
             </div>
             <div className="inventory-list">
-              {[
-                ["Wheelchairs", "32", "8 reserved", 76],
-                ["Oxygen equipment", "14", "4 reserved", 58],
-                ["Medical beds", "9", "6 reserved", 36],
-                ["Walking aids", "41", "5 reserved", 88],
-              ].map((x, i) => (
-                <div key={x[0]}>
-                  <span className={`inventory-icon i${i}`}>
-                    <EquipmentArt
-                      type={
-                        i === 0
-                          ? "Wheelchairs"
-                          : i === 2
-                            ? "Beds"
-                            : "Oxygen Concentrators"
-                      }
-                    />
-                  </span>
-                  <p>
-                    <b>{x[0]}</b>
-                    <small>{x[2]}</small>
-                    <i>
-                      <em style={{ width: `${x[3]}%` }} />
-                    </i>
-                  </p>
-                  <strong>
-                    {x[1]}
-                    <small>available</small>
-                  </strong>
-                </div>
-              ))}
+  {inventoryLoading ? (
+    <div className="empty">Loading inventory...</div>
+  ) : inventory.length === 0 ? (
+    <div className="empty">No equipment records found.</div>
+  ) : (
+    Object.entries(
+      inventory.reduce((groups: Record<string, any[]>, item) => {
+        const category = item.category || "Other"
+        if (!groups[category]) groups[category] = []
+        groups[category].push(item)
+        return groups
+      }, {})
+    ).map(([category, items], index) => {
+      const available = items.filter((item) =>
+        String(item.status || "").toLowerCase().includes("available")
+      ).length
+
+      const percentage = Math.round(
+        (available / items.length) * 100
+      )
+      const addInventory = async () => {
+  if (!newItem.title.trim() || !newItem.category.trim()) {
+    alert("Please enter equipment name and category")
+    return
+  }
+
+  try {
+    setSavingInventory(true)
+
+    const response = await fetch("http://localhost:5000/equipment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(newItem),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || data.error || "Failed to add equipment")
+    }
+
+    alert("Equipment added successfully!")
+
+    setNewItem({
+      title: "",
+      category: "",
+      item_condition: "Good",
+      description: "",
+      status: "Available",
+    })
+
+    setShowAddInventory(false)
+
+    const updated = await fetch("http://localhost:5000/equipment")
+    setInventory(await updated.json())
+  } catch (error) {
+    alert(error instanceof Error ? error.message : "Something went wrong")
+  } finally {
+    setSavingInventory(false)
+  }
+}
+
+      return (
+        <div key={category}>
+          <span className={`inventory-icon i${index % 4}`}>
+            <EquipmentArt type={category} />
+          </span>
+
+          <p>
+            <b>{category}</b>
+            <small>{items.length} total items</small>
+            <i>
+              <em style={{ width: `${percentage}%` }} />
+            </i>
+          </p>
+
+          <strong>
+            {available}
+            <small>available</small>
+          </strong>
+        </div>
+      )
+    })
+  )}
             </div>
-            <div className="inventory-footer">
-              <Icon name="clock" />
-              <span>
-                <b>7 donations await inspection</b>
-                <small>Oldest received 2 days ago</small>
-              </span>
-              <button>Review</button>
-            </div>
+          
           </div>
         </section>
       </main>
@@ -2056,7 +2580,11 @@ export default function App() {
       onLogin={(loggedInUser) => {
   setUser(loggedInUser);
 
-  if (loggedInUser.role === "ngo") {
+  const role = String(loggedInUser?.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (role === "ngo") {
     setView("ngo");
   } else {
     setView("dashboard");
@@ -2083,7 +2611,16 @@ export default function App() {
     </>
   )
   if (view === "ngo")
-    return <NgoDashboard onView={setView} onLogout={() => setView("login")} />
+  return (
+    <NgoDashboard
+      user={user}
+      onView={setView}
+      onLogout={() => {
+        setUser(null);
+        setView("login");
+      }}
+    />
+  )
   return (
     <MultiStepForm
   type={view === "donate" ? "donate" : "request"}
